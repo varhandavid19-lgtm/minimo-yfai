@@ -1113,7 +1113,7 @@ function visibleRows(){
   r.sort((a,b)=>{
     let x=(c==='celkem'||c==='total')?totalEur(a):a[c], y=(c==='celkem'||c==='total')?totalEur(b):b[c];
     if(typeof x==='number'||typeof y==='number') return ((x||0)-(y||0))*sort.dir;
-    return String(x??'').localeCompare(String(y??''),'cs')*sort.dir;
+    return String(x??'').localeCompare(String(y??''),'cs',{numeric:true})*sort.dir;
   });
   return r;
 }
