@@ -1,0 +1,1369 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%20100%20100%27%3E%3Crect%20width=%27100%27%20height=%27100%27%20rx=%2722%27%20fill=%27%231b4b8f%27/%3E%3Ctext%20x=%2750%27%20y=%2776%27%20font-size=%2774%27%20font-family=%27Arial,sans-serif%27%20font-weight=%27bold%27%20fill=%27white%27%20text-anchor=%27middle%27%3Em%3C/text%3E%3C/svg%3E">
+<title>Dodavatelé — YFAI minimo</title>
+<link rel="stylesheet" href="header.css">
+<style>
+  :root{--navy-1:#0f2f5f;--navy-2:#1b4b8f;--bg:#eef2f7;--card:#fff;--line:#e2e8f0;--text:#1a2638;--muted:#64748b;
+    --green:#1f9254;--red:#c0392b;--hit:#fff4d6;--hit-b:#f0c95a;--radius:12px;
+    --shadow:0 1px 2px rgba(15,47,95,.05),0 6px 18px rgba(15,47,95,.05)}
+  *{box-sizing:border-box;min-width:0}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:14px}
+  button{font-family:inherit;font-size:13.5px;cursor:pointer;border-radius:8px;border:1px solid transparent;padding:9px 15px}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  input{font-family:inherit;font-size:14px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--text);width:100%}
+  input:focus,button:focus-visible,a:focus-visible{outline:2px solid #2a5ea3;outline-offset:1px}
+  .muted{color:var(--muted)}
+  .btn-primary{background:var(--navy-2);color:#fff;font-weight:700}
+  .btn-ok{background:var(--green);color:#fff;font-weight:700}
+  .btn-ghost{background:#fff;border:1px solid var(--line);color:#41506b}
+  main{padding:18px 20px 48px;max-width:1180px;margin:0 auto}
+  html.embed main{padding:0 0 24px;max-width:none}
+  @media(max-width:700px){main{padding:12px}}
+
+  .notice{background:#eef4fc;border:1px solid #cfe0f5;color:#274a74;border-radius:10px;padding:11px 14px;font-size:13.5px;line-height:1.5;margin:0 0 14px}
+  .notice.warn{background:#fdf3e2;border-color:#f2dfb8;color:#7a5410}
+  .notice.err{background:#fdecea;border-color:#f5cfca;color:#8a2a20}
+
+  .top{display:flex;align-items:center;gap:13px;flex-wrap:wrap;margin-bottom:14px}
+  .t-ic{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;font-size:24px;flex:none;
+    background:linear-gradient(135deg,var(--navy-1),var(--navy-2));color:#fff;box-shadow:0 5px 14px rgba(27,75,143,.3)}
+  .top h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.3px;color:var(--navy-1)}
+  .top .sub{font-size:13px;color:var(--muted)}
+  .top .right{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+  .search{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
+  .sbox{display:flex;border:2px solid var(--navy-2);border-radius:10px;overflow:hidden;background:#fff}
+  .sbox input{border:0;font-size:19px;font-weight:600;padding:13px 16px;min-height:56px;border-radius:0}
+  .sbox input:focus{outline:none}
+  .sbox:focus-within{box-shadow:0 0 0 4px rgba(42,94,163,.18)}
+  .sbox button{border-radius:0;background:var(--navy-2);color:#fff;font-weight:700;font-size:15px;padding:0 24px}
+  .ex{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px;align-items:center;font-size:13px;color:var(--muted)}
+  .ex button{background:#f1f5fb;border:1px solid var(--line);color:#2a3e5c;border-radius:20px;padding:5px 12px;font-size:13px}
+  .ex button:hover{background:#e4ecf8}
+  .opts{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:12px;font-size:13.5px}
+  .opts label{display:flex;gap:7px;align-items:center;cursor:pointer;min-height:30px}
+  .opts input{width:17px;height:17px;accent-color:var(--navy-2)}
+
+  .status{font-size:14px;color:var(--muted);margin:16px 2px 10px}
+  .status b{color:var(--text)}
+  .cats{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 16px}
+  .cat{background:#fff;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:7px 11px;font-size:13px;text-align:left}
+  .cat small{color:var(--muted);margin-left:6px}
+  .cat:hover{border-color:#b9cbe6;background:#f6f9ff}
+  .cat.on{background:var(--navy-2);border-color:var(--navy-2);color:#fff}.cat.on small{color:#dbe6f6}
+  .list{display:grid;gap:9px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:13px 16px;
+    display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 18px}
+  .card .nm{font-size:16px;font-weight:800;color:var(--navy-1)}
+  .card .meta{font-size:12.5px;color:var(--muted)}
+  .card .nt{font-size:13.5px;margin-top:3px}
+  .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+  .tag{font-size:12px;background:#f1f5fb;border:1px solid #e3eaf4;border-radius:6px;padding:2px 8px;white-space:nowrap}
+  .tag.hit{background:var(--hit);border-color:var(--hit-b);font-weight:700}
+  .badge{font-size:11.5px;border-radius:6px;padding:2px 8px;white-space:nowrap;border:1px dashed #cbd5e1;color:var(--muted)}
+  .badge.near{border:1px solid #9fd8b8;background:#e8f6ee;color:#1f7a46;font-weight:700}
+  .side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;font-size:13px;text-align:right}
+  .dic{white-space:nowrap;font-variant-numeric:tabular-nums}
+  .side button,.side a{font-size:12.5px;color:#2a3e5c;background:#fff;border:1px solid var(--line);border-radius:7px;padding:5px 10px;
+    text-decoration:none;white-space:nowrap}
+  .side button:hover,.side a:hover{background:#f1f5fb}
+  .empty{background:#fff;border:1px dashed #cbd5e1;border-radius:var(--radius);padding:22px;text-align:center;color:var(--muted);font-size:14px}
+  .more{margin-top:12px;background:#fff;border:1px solid var(--navy-2);color:var(--navy-2);font-weight:700}
+  .other{background:#fff;border:1px solid var(--line);border-radius:var(--radius);margin-top:18px;overflow:hidden}
+  .other h3{margin:0;padding:11px 15px;font-size:14px;color:var(--navy-1);background:#fafcff;border-bottom:1px solid var(--line)}
+  .orow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:8px 15px;border-bottom:1px solid #eef2f7;font-size:13.5px}
+  .orow:last-child{border-bottom:0}
+  .foot{margin-top:28px;font-size:12.5px;color:var(--muted);line-height:1.6;border-top:1px solid var(--line);padding-top:12px}
+  @media(max-width:640px){.card{grid-template-columns:minmax(0,1fr)}.side{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start}
+    .sbox input{font-size:17px}.sbox button{padding:0 14px}}
+
+  /* import */
+  .modal-bg{position:fixed;inset:0;background:rgba(15,30,55,.45);z-index:300;display:flex;align-items:flex-start;justify-content:center;padding:40px 14px;overflow:auto}
+  .modal{background:#fff;border-radius:14px;width:min(620px,100%);box-shadow:0 22px 55px rgba(0,0,0,.3);overflow:hidden}
+  .modal h2{margin:0;padding:13px 16px;font-size:16px;color:#fff;background:linear-gradient(90deg,var(--navy-1),var(--navy-2))}
+  .modal .body{padding:16px;display:grid;gap:12px;font-size:14px}
+  .modal .foot2{padding:12px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line);background:#fafcff}
+  .drop{display:flex;flex-direction:column;align-items:center;gap:5px;border:2px dashed #9db6da;border-radius:12px;padding:22px;
+    text-align:center;cursor:pointer;font-weight:800;font-size:15px;color:var(--navy-2);background:#f4f8fd}
+  .drop.over{background:#e4eefb;border-color:var(--navy-2)}
+  .drop .sub{font-weight:500;font-size:12.5px;color:var(--muted)}
+  .drop input{display:none}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13.5px}
+  .kv b{text-align:right;font-variant-numeric:tabular-nums}
+
+  .login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#0f2f5f,#2a5ea3);padding:16px}
+  .login{background:#fff;border-radius:14px;width:360px;padding:26px;box-shadow:0 22px 55px rgba(0,0,0,.35)}
+  .login .brand{margin:0 auto 18px;border:1px solid var(--line);border-radius:8px;padding:8px 13px;width:max-content}
+  .login .brand svg{display:block;height:56px;width:auto}
+  .login h2{margin:0 0 3px;font-size:18px;text-align:center}
+  .login p.s{margin:0 0 18px;font-size:12px;color:var(--muted);text-align:center}
+  .login .f{margin-bottom:12px;display:flex;flex-direction:column;gap:5px}
+  .login label{font-size:12px;font-weight:700;color:#41506b}
+  .login button{width:100%}
+  .loginerr{background:#fdecea;border:1px solid #f5cfca;color:#c0392b;font-size:12px;padding:8px 10px;border-radius:8px;margin-bottom:12px;font-weight:600}
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#16233a;color:#fff;padding:11px 18px;border-radius:10px;
+    z-index:400;font-size:13.5px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+  .toast.err{background:#a3271c}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut }
+  from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, writeBatch, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+/* Společný Firebase projekt celého portálu. Veřejné frontendové klíče —
+   je správné je mít v kódu, zabezpečení řeší pravidla Firestore. */
+const firebaseConfig = {
+  apiKey: "AIzaSyDi3OVq2Al0WXFPgqhMAN9lPGuExOU80Cc",
+  authDomain: "nakupni-pozadavky.firebaseapp.com",
+  projectId: "nakupni-pozadavky",
+  storageBucket: "nakupni-pozadavky.firebasestorage.app",
+  messagingSenderId: "214674774365",
+  appId: "1:214674774365:web:7f7b51c8169b75f8acb0b4",
+  measurementId: "G-BGDMXEWBQH"
+};
+const fbApp = initializeApp(firebaseConfig);
+const auth = getAuth(fbApp);
+const db = getFirestore(fbApp);
+
+/* ==========================================================
+   Kdo do modulu smí
+   Hledat smí každý přihlášený (výchozí „Jen číst"). Nahrát nový seznam
+   dodavatelů smí správci (e-mail v ADMINS nebo role admin) a kdokoli,
+   komu David v Nastavení dá u modulu Dodavatelé „Zapisovat".
+   Ruční nastavení (users.modules.dodavatele) má vždy přednost — „Skryté"
+   modul schová. Stejná logika je v index.html, header.js, nastaveni.html
+   a v pravidlech Firestore (dodAccess()) — když ji měníš, uprav ji všude.
+   ========================================================== */
+const ADMINS = ['david.varhan@yanfeng.com','varhan@minimo.yfai','varhandavid19@gmail.com','norkova@minimo.yfai'];
+const dodAccess = u => {
+  if(!u) return 'none';
+  const set=(u.modules||{}).dodavatele;
+  if(set==='none'||set==='read'||set==='write') return set;
+  return (ADMINS.includes(String(u.email||'').trim().toLowerCase()) || u.role==='admin') ? 'write' : 'read';
+};
+const canEnter = () => dodAccess(me)!=='none';
+const canWrite = () => dodAccess(me)==='write';
+
+/* ==========================================================
+   Sortiment dodavatelů
+   Supplier list z QAD obsahuje jen názvy, adresy a DIČ — sortiment v něm není.
+   Proto se doplňuje tady: CATS = skupiny zboží a slova, podle kterých se hledá,
+   MAP = známí dodavatelé (část názvu bez diakritiky → skupiny + poznámka),
+   HEUR = odhad oboru z názvu (když firma v MAP není), FOREIGN = vybraní
+   zahraniční distributoři, kteří se zobrazují mezi výsledky.
+   Nového dodavatele nebo slovo přidáš sem — seznam se po načtení přepočítá sám.
+   ========================================================== */
+const CATS = {
+"spoj": [
+"Spojovací materiál",
+"šroub šrouby matice matka podložka podložky nýt nýty nýtovací kotva kotvy hmoždinka hmoždinky závitová tyč vrut vruty kolík kolíky pojistný kroužek seegerovka spojovací materiál svorník čep pérko DIN ISO fastener screw bolt nut washer rivet"
+],
+"nar": [
+"Ruční nářadí a elektronářadí",
+"nářadí klíč klíče šroubovák šroubováky kleště kladivo bit bity nástrčný gola ráčna momentový klíč vrtačka aku akuvrtačka bruska úhlová bruska flexa pila přímočará utahovák imbus inbus pilník nůž odlamovací nůž cutter skalpel nůžky metr svinovací metr vodováha pájka páječka horkovzdušná pistole tavná pistole nýtovačka sponkovačka kufr na nářadí dílenský vozík hand tool tools"
+],
+"rez": [
+"Řezné nástroje, brusivo, pily",
+"vrták vrtáky fréza frézy závitník závitníky závitořez výstružník destička břitová destička soustružnický nůž kotouč řezný kotouč brusný kotouč lamelový kotouč brusivo brusný papír smirkový papír brusná houba pilový kotouč pilový pás pila pily kotoučová pila leštění leštící pasta vrtací korunka drill cutter abrasive saw blade"
+],
+"loz": [
+"Ložiska, řemeny, řetězy, lineární vedení",
+"ložisko ložiska ložiskový domek ložisková tělesa řemen řemeny klínový řemen ozubený řemen řemenice řetěz řetězy řetězové kolo ozubené kolo spojka spojky lineární vedení kuličkový šroub vozík lineární pouzdro kluzné pouzdro hřídel pero gufero bearing belt chain linear"
+],
+"tes": [
+"Těsnění, pryž, O-kroužky",
+"těsnění těsnicí těsnící o-kroužek o kroužek okroužek gufero hřídelové těsnění manžeta stírací kroužek pryž gumový guma gumové těsnění silikonové těsnění pryžový profil plochá těsnění ucpávka seal gasket oring"
+],
+"hyd": [
+"Hydraulika, hadice, armatury, šroubení",
+"hadice hadička hydraulická hadice tlaková hadice hydraulika hydraulický válec hydraulický agregát šroubení rychlospojka spojka hadicová spona ventil ventily kulový ventil armatura armatury fitink fitinky kohout redukce rozvaděč hydraulický olej čerpadlo hydraulické manometr hose fitting valve hydraulic"
+],
+"pneu": [
+"Pneumatika a úchopová technika",
+"pneumatika pneumatický válec válec ventil pneumatický ventil ventilový terminál rozvaděč pneumatický hadička pneumatická rychlospojka šroubení úprava vzduchu regulátor tlaku filtr vzduchu přísavka přísavky vakuum ejektor chapadlo chapadla gripper úchop pneumatic cylinder"
+],
+"komp": [
+"Kompresory a vakuová technika",
+"kompresor kompresory stlačený vzduch sušička vzduchu vývěva vakuová pumpa vakuum vakuová technika rozvod vzduchu compressor vacuum pump"
+],
+"ele": [
+"Elektroinstalační materiál",
+"kabel kabely vodič kabelový žlab chránička jistič jističe stykač relé pojistka svorka svorky svorkovnice konektor konektory zásuvka vidlice prodlužovačka světlo svítidlo svítidla zářivka LED žárovka osvětlení rozvaděč rozvodnice vypínač tlačítko elektroinstalace elektro elektromateriál izolační páska stahovací pásky kabelové oko trafo transformátor zdroj napájecí zdroj elektrical cable"
+],
+"aut": [
+"Automatizace, senzory, řízení",
+"senzor senzory snímač snímače čidlo čidla indukční snímač optický snímač fotobuňka světelná závora bezpečnostní světelná závora laserový skener enkodér PLC řídicí systém HMI panel frekvenční měnič měnič servo servomotor bezpečnostní spínač bezpečnostní relé zámek dveří stroje čtečka čárových kódů RFID kamera vision regulátor teploty termočlánek automatizace náhradní díly elektronika sensor automation"
+],
+"mot": [
+"Elektromotory, převodovky, pohony",
+"motor motory elektromotor převodovka převodovky převodový motor pohon pohony servomotor ventilátor frekvenční měnič gearbox drive"
+],
+"rob": [
+"Robotika a AGV",
+"robot roboty robotický kolaborativní robot cobot AGV AMR autonomní vozík manipulátor robotická buňka ochranný oděv robota robot"
+],
+"svar": [
+"Svařování a technické plyny",
+"svářečka svařovací svařování svářecí drát elektroda hořák kukla svářečská kukla technický plyn plyny argon CO2 dusík kyslík acetylen láhev tlaková láhev ultrazvukové svařování svařování plastů horký vzduch welding gas"
+],
+"maz": [
+"Maziva a oleje",
+"mazivo maziva mazací tuk vazelína olej oleje převodový olej hydraulický olej řezná kapalina emulze WD-40 sprej mazání mazací lis lubricant oil grease"
+],
+"lep": [
+"Lepidla, tmely, lepicí pásky",
+"lepidlo lepidla lepení loctite zajišťovač závitů sekundové lepidlo vteřinové lepidlo tavné lepidlo hotmelt tmel silikon silikony páska pásky lepicí páska lepící páska oboustranná páska izolepa lepenka kobercová páska textilní páska maskovací páska výstražná páska podlahové značení dávkovač pásky odvíječ pásky adhesive glue tape"
+],
+"chem": [
+"Průmyslová chemie a čisticí prostředky",
+"chemie čistič čistidlo čisticí prostředek čistící prostředek odmašťovač ředidlo izopropanol isopropylalkohol líh separátor separační prostředek antistatik utěrky čisticí utěrky sorbent sorpční drogerie hygiena mýdlo pasta na ruce dezinfekce papírové ručníky toaletní papír chemicals cleaner"
+],
+"bar": [
+"Barvy, laky, povrchová úprava",
+"barva barvy lak laky sprej ve spreji základová barva antikorozní nátěr nátěr ředidlo stříkací pistole lakování povrchová úprava zinkování galvanika povlakování práškové lakování paint coating"
+],
+"oopp": [
+"OOPP, pracovní oděvy, rukavice, obuv",
+"OOPP ochranné pomůcky rukavice pracovní rukavice nitrilové rukavice brýle ochranné brýle chrániče sluchu špunty sluchátka respirátor maska pracovní obuv boty pracovní oděv montérky kalhoty reflexní vesta helma přilba ESD oděv ESD obuv lékárnička PPE gloves workwear"
+],
+"poz": [
+"Požární ochrana",
+"hasicí přístroj hasák hasičák požární hydrant požární ochrana revize hasicích přístrojů požární značení únikové značení fire extinguisher"
+],
+"kanc": [
+"Kancelářské potřeby a papír",
+"kancelářské potřeby papír kancelářský papír A4 propiska tužka fix popisovač zvýrazňovač šanon pořadač sešit blok post-it lepicí bločky obálka sponky sešívačka toner kancelářský nábytek židle kancelářská office supplies paper"
+],
+"it": [
+"IT technika a software",
+"počítač notebook monitor klávesnice myš tiskárna toner kabel USB disk SSD flash disk telefon mobil tablet switch router wifi síť server software licence ERP IT elektronika baterie computer"
+],
+"tisk": [
+"Tisk, etikety, štítky, reklama",
+"etiketa etikety štítek štítky tiskárna štítků termotiskárna termotransferová páska ribbon čárový kód QR kód visačka tisk tiskárna letáky plakáty vizitky reklama polep cedule tabule značení label printing"
+],
+"obal": [
+"Obaly, balicí materiál, přepravky",
+"obal obaly krabice karton kartonáž lepenka vlnitá lepenka bublinková fólie strečová fólie stretch fólie fólie sáček sáčky pytle páska balicí páska lepicí páska dávkovač lepenky dávkovač pásky odvíječ pásky páskovačka vázací páska PET páska paleta palety proklad výplň přepravka přepravky KLT box plastový box plastová bedna euro box packaging box carton"
+],
+"manip": [
+"Manipulační technika, VZV, jeřáby, plošiny",
+"vozík VZV vysokozdvižný vozík paletový vozík ještěrka nízkozdvižný vozík retrak jeřáb jeřáby mostový jeřáb kladkostroj zvedák zdvihák zdvihací plošina nůžková plošina pracovní plošina vázací prostředky popruhy dopravník dopravníky válečkový dopravník kolečka kola pojezdová kola kladky výtah nakládací můstek forklift crane conveyor castor"
+],
+"skl": [
+"Regály, skladové a dílenské vybavení",
+"regál regály police skříň skříně dílenský stůl pracovní stůl ponk pracoviště kontejner na odpad popelnice hliníkový profil hliníkové profily stavebnicový systém trubkový systém lean karakuri spádový regál skladový systém výtahový regál vertikální sklad shelving workbench"
+],
+"bezp": [
+"Bezpečnostní zábrany, oplocení, vrata",
+"zábrana zábradlí svodidlo nárazník ochranné oplocení oplocení strojů pletivo vrata rychloběžná vrata sekční vrata dveře výstražné značení zrcadlo barrier fence door"
+],
+"hut": [
+"Hutní materiál, kovy, polotovary",
+"plech plechy tyč tyče profil profily trubka trubky jekl úhelník ocel nerez hliník měď mosaz drát polotovar hutní materiál dřevo deska desky steel aluminium"
+],
+"plast": [
+"Plastové polotovary a granuláty",
+"plast plasty plastová deska PE PP PVC PA POM PTFE teflon polykarbonát plexi plexisklo granulát kluzná lišta plastové díly polymer compound plastic"
+],
+"form": [
+"Formy, nástrojárna, normálie, temperace",
+"forma formy vstřikovací forma normálie vyhazovač vodicí sloupek temperace temperační zařízení horké vtoky hot runner topné těleso topný pás nástrojárna nástroj lisovací nástroj textura dezén vstřikolis servis vstřikolisu mould mold tooling"
+],
+"obr": [
+"Zakázková výroba dílů (CNC, kovovýroba, laser)",
+"výroba na zakázku CNC obrábění soustružení frézování broušení laser laserové řezání vodní paprsek kovovýroba zámečnictví svařenec přípravek přípravky upínací přípravek konstrukce plechové díly ohraňování machining"
+],
+"met": [
+"Měřidla, kalibrace, zkušebnictví",
+"měřidlo měřidla posuvka posuvné měřítko mikrometr úchylkoměr kalibr kalibrace kalibrační měření měřicí přístroj teploměr vlhkoměr multimetr váha váhy 3D měření CMM skener mikroskop endoskop zkušební stroj trhací stroj tvrdoměr metrologie gauge measurement calibration"
+],
+"vzt": [
+"Vzduchotechnika, klimatizace, chlazení",
+"vzduchotechnika VZT klimatizace chlazení ventilace větrání ventilátor odsávání odsávání prachu topení vytápění tepelné čerpadlo chiller HVAC"
+],
+"filt": [
+"Filtry a filtrace",
+"filtr filtry filtrace filtrační vložka filtr vzduchu filtr oleje hydraulický filtr odlučovač filter"
+],
+"cerp": [
+"Čerpadla, voda, úprava vody",
+"čerpadlo čerpadla ponorné čerpadlo dávkovací čerpadlo membránové čerpadlo hadicové čerpadlo voda úprava vody výdejník vody pump"
+],
+"text": [
+"Šicí a textilní materiál, kůže",
+"nit nitě šicí nitě jehla jehly šicí jehly galanterie textil látka kůže useň zip suchý zip pásek šití sewing thread needle leather"
+],
+"3d": [
+"3D tisk",
+"3D tisk 3D tiskárna filament struna tryska prusa bambu tisková podložka resin pryskyřice SLS 3D print"
+],
+"gastro": [
+"Stravování, automaty, gastro",
+"jídelna stravování catering automat kávovar káva nápoje gastro kuchyně"
+],
+"uklid": [
+"Úklid, facility, odpady",
+"úklid úklidové služby facility odpad odpady likvidace odpadu kontejner recyklace čistírna praní oděvů pronájem rohoží rohože"
+],
+"dop": [
+"Doprava, logistika, kurýr",
+"doprava přeprava spedice kurýr zásilka balík logistika sklad kamion letecká námořní celnice"
+],
+"pers": [
+"Personální agentury",
+"agentura práce personální agentura brigádníci nábor headhunter"
+],
+"porad": [
+"Poradenství, školení, audit",
+"školení kurz poradenství audit certifikace konzultace jazykový kurz vzdělávání"
+],
+"stav": [
+"Stavební práce, montáže, servis budov",
+"stavba stavební práce rekonstrukce podlaha podlahy ESD podlaha montáž instalatér elektroinstalace revize hromosvod lešení"
+],
+"ener": [
+"Energie a telekomunikace",
+"elektřina plyn energie telefon internet mobilní tarif"
+],
+"auta": [
+"Auta, leasing, servis vozidel",
+"auto auta leasing pronájem vozidel servis aut pneumatiky autodíly"
+],
+"bat": [
+"Baterie a akumulátory",
+"baterie akumulátor akumulátory článek nabíječka trakční baterie battery"
+],
+"zdrav": [
+"Zdravotní služby",
+"lékař pracovnělékařské prohlídky zdravotní služby lékárnička"
+],
+"uradi": [
+"Úřady, instituce, školy",
+"úřad instituce škola"
+],
+"seri": [
+"Sériový dodavatel (výrobní materiál)",
+"sériový díl výrobní materiál automotive komponent"
+]
+};
+const MAP = [
+["1.plastcompany", ["plast"], "plastové díly"],
+["1.vox", ["porad"], ""],
+["24vision", ["aut", "met"], "strojové vidění, kamerové systémy"],
+["3dees", ["3d"], "3D tisk"],
+["4clean", ["uklid", "chem"], "čištění"],
+["abb robotics", ["rob"], "průmyslové roboty ABB, náhradní díly"],
+["abb s.r.o", ["ele", "aut", "mot"], "jističe, stykače, měniče, motory"],
+["abel-computer", ["it"], ""],
+["accu technology", ["bat"], "baterie a akumulátory (Tábor)"],
+["adecco", ["pers"], ""],
+["aed line", ["zdrav"], "defibrilátory AED"],
+["aimtec", ["it"], "software, čárové kódy"],
+["akkodis", ["pers", "porad"], ""],
+["alcomex", ["text"], "šicí nitě a galanterie"],
+["algeco", ["stav"], "mobilní kontejnery, buňky"],
+["alturas", ["porad"], ""],
+["alutec k", ["skl", "hut"], "hliníkové profily a stavebnicové systémy"],
+["alvao", ["it"], ""],
+["alvaris", ["skl", "hut"], "hliníkové profily a stavebnicové systémy"],
+["alza", ["it", "kanc", "nar"], "elektronika, IT, nářadí, spotřební zboží"],
+["amann", ["text"], "šicí nitě"],
+["anamet", ["ele"], "kabelové chráničky a vývodky"],
+["anet-advanced", ["it"], ""],
+["antalis", ["kanc", "obal"], "papír, obalové materiály"],
+["anticor", ["bar"], "antikorozní ochrana"],
+["apex dynamics", ["mot", "loz"], "planetové převodovky, ozubené hřebeny"],
+["api akademie", ["porad"], "školení lean"],
+["aramark", ["gastro"], ""],
+["ariete", ["pers"], ""],
+["aru technologies", ["aut"], ""],
+["a-safe", ["bezp"], "průmyslové bezpečnostní zábrany"],
+["atalian", ["uklid"], ""],
+["atlas copco", ["komp", "nar"], "kompresory, pneumatické nářadí"],
+["ats aplikovane", ["aut"], "automatizace"],
+["auer packaging", ["obal"], "plastové přepravky a boxy"],
+["auto-color", ["bar"], "autolaky, barvy"],
+["autocont", ["it"], ""],
+["automatizace servis", ["aut"], "servis automatizace"],
+["avaps", ["auta"], ""],
+["axes computers", ["it"], ""],
+["axima", ["vzt"], "vzduchotechnika, technika budov"],
+["ayvens", ["auta"], "leasing vozidel"],
+["b+j power", ["obr", "rez"], "technologie obrábění, příslušenství pro obráběcí stroje, upínací přípravky (Tábor)"],
+["balluff", ["aut"], "senzory, RFID, IO-Link"],
+["baumann springs", ["seri"], "pružiny"],
+["beewatec", ["porad", "skl"], "lean"],
+["berger - huck", ["obr"], ""],
+["berner", ["spoj", "nar", "chem", "maz", "lep", "oopp"], "spojovací materiál, nářadí, dílenská chemie"],
+["besal", ["poz", "bezp"], ""],
+["bibus", ["pneu", "hyd", "komp"], "pneumatika, hydraulika, vakuum"],
+["biesterfeld", ["lep", "chem", "plast"], "silikony"],
+["jehlimex", ["text"], "šicí jehly"],
+["blickle", ["manip"], "kola a kladky pro vozíky"],
+["brabec vzduchotechnika", ["vzt"], "vzduchotechnika"],
+["branopac", ["obal"], "kartonové obaly"],
+["brenda", ["chem", "uklid"], "čisticí prostředky, hygiena"],
+["brusivo", ["rez"], "brusivo, brusné kotouče"],
+["bufab", ["spoj"], "spojovací materiál"],
+["buhnen", ["lep"], "tavná lepidla a pistole (hotmelt)"],
+["busch vakuum", ["komp"], "vakuová čerpadla, vývěvy"],
+["butsch", ["obr"], ""],
+["c.s. cargo", ["dop"], ""],
+["c.s.cargo", ["dop"], ""],
+["cargo partner", ["dop"], ""],
+["cargomind", ["dop"], ""],
+["carl zeiss", ["met"], "3D měření, mikroskopy"],
+["casec", ["aut"], ""],
+["catus", ["porad"], ""],
+["cdrmarket", ["it"], ""],
+["cee machines", ["form", "obr"], "stroje"],
+["celni urad", ["uradi"], ""],
+["cerpadla neptun", ["cerp"], "čerpadla"],
+["cerva", ["oopp"], "ochranné pomůcky, rukavice, pracovní oděvy a obuv"],
+["ceska posta", ["dop"], ""],
+["ceska spolecnost pro jakost", ["porad"], "školení kvality"],
+["cesky metrologicky", ["met"], "kalibrace, metrologie"],
+["c-filter", ["filt"], "filtry"],
+["chropynska strojirna", ["obr"], ""],
+["cms technika", ["aut", "obr"], ""],
+["cobap", ["porad"], ""],
+["color 3p", ["bar"], ""],
+["cominfo", ["it"], "docházkové systémy"],
+["comprex", ["komp"], "stlačený vzduch"],
+["culligan", ["cerp"], "výdejníky vody, úprava vody"],
+["czech konig", ["obr"], ""],
+["dachser", ["dop"], ""],
+["datascan", ["it", "tisk"], "čtečky čárových kódů, mobilní terminály"],
+["dayton progress", ["form", "rez"], "střižníky, normálie pro lisovací nástroje"],
+["de jong liften", ["manip"], "výtahy"],
+["delikomat", ["gastro"], "nápojové a potravinové automaty"],
+["deprag", ["nar", "aut"], "šroubovací technika, utahováky"],
+["dexis", ["loz", "oopp", "chem"], "ložiska, řemeny, řetězy; pracovní oděvy, rukavice, čisticí prostředky (Tábor)"],
+["dhl", ["dop"], ""],
+["digital factory", ["it", "aut"], ""],
+["djk europe", ["3d", "plast"], ""],
+["dme czech", ["form"], "normálie pro formy"],
+["doga", ["obr"], ""],
+["donaldson", ["filt"], "průmyslové filtry, filtrace vzduchu a oleje"],
+["dravet", ["aut"], ""],
+["drave technology", ["aut", "obr"], ""],
+["ds smith", ["obal"], "kartonové obaly, krabice"],
+["dsv", ["dop"], ""],
+["dukane", ["svar"], "ultrazvukové svařování plastů"],
+["dum techniky", ["porad"], ""],
+["duvenbeck", ["dop"], ""],
+["e.on", ["ener"], ""],
+["easytherm", ["form", "ele"], "topné prvky"],
+["eaton", ["ele", "hyd"], "jističe, elektroinstalace"],
+["ecobat", ["uklid", "bat"], "recyklace baterií"],
+["edag", ["porad"], "inženýring"],
+["edm obrabeni", ["obr"], "elektroerozivní obrábění"],
+["efaflex", ["bezp"], "rychloběžná vrata"],
+["eg.d", ["ener"], ""],
+["ehl elektronika", ["ele", "aut"], "elektronika"],
+["eichler", ["obr"], ""],
+["eko-kom", ["uklid"], ""],
+["ekolube", ["maz"], "maziva"],
+["elektal", ["stav", "ele"], "elektroinstalace, revize, servis pro výrobní závody (Tábor)"],
+["elektro - viola", ["ele"], "elektroinstalační materiál"],
+["elektro s.m.s", ["ele"], "elektroinstalační materiál – velkoobchod"],
+["elektro-motory", ["mot"], "elektromotory, převodovky"],
+["elna servis", ["ele", "stav"], ""],
+["elveko", ["ele"], ""],
+["energoekonom", ["ener", "met"], ""],
+["engel cz", ["form"], "vstřikolisy ENGEL – servis, náhradní díly"],
+["epack", ["obal"], ""],
+["eplan", ["it"], "software EPLAN"],
+["epo servis", ["ele", "stav"], ""],
+["equans", ["vzt", "stav"], "technika budov"],
+["erno", ["obr"], ""],
+["esd floor", ["stav"], "ESD podlahy"],
+["etisoft", ["tisk", "it"], "etikety, štítky, tiskárny štítků, čtečky čárových kódů"],
+["euchner", ["aut"], "bezpečnostní spínače a zámky dveří strojů"],
+["euroform", ["form", "obr"], ""],
+["euromont", ["stav"], ""],
+["ewac", ["chem", "bar"], ""],
+["ewals", ["dop"], ""],
+["ewm hightec", ["svar"], "svářečky a svařovací technika"],
+["exo highpower", ["ele", "bat"], ""],
+["fabory", ["spoj"], "spojovací materiál"],
+["fcc ", ["uklid"], "odpady"],
+["fedex", ["dop"], ""],
+["federal express", ["dop"], ""],
+["ferag", ["manip"], "dopravníky"],
+["ferona", ["hut"], "hutní materiál – plechy, tyče, profily, trubky"],
+["ferosa", ["obr"], ""],
+["festo", ["pneu", "aut"], "pneumatické válce, ventily, úprava vzduchu"],
+["fillamentum", ["3d"], "filamenty pro 3D tisk"],
+["filtration group", ["filt"], "filtry"],
+["flomat", ["cerp", "hyd"], ""],
+["forcrane", ["manip"], "jeřáby, kladkostroje"],
+["formy tachov", ["form"], "vstřikovací formy"],
+["foxel", ["ele"], ""],
+["foxon", ["it"], ""],
+["fronius", ["svar"], "svařovací technika"],
+["gas - det", ["met"], "detekce plynů"],
+["gasnet", ["ener"], ""],
+["gi group", ["pers"], ""],
+["gimatic", ["pneu", "rob"], "chapadla a úchopové prvky"],
+["gopas", ["porad", "it"], "IT školení"],
+["gradua", ["porad"], ""],
+["grafiko print", ["tisk"], "tiskárna (Tábor)"],
+["grafton", ["pers"], ""],
+["grip", ["pneu", "rob"], ""],
+["gripper systems", ["pneu", "rob"], "chapadla"],
+["groz-beckert", ["text"], "šicí jehly"],
+["gsp - high tech saws", ["rez"], "pilové kotouče"],
+["gth catering", ["gastro"], ""],
+["gumex", ["tes", "hyd", "plast"], "pryžové výrobky, hadice, těsnění"],
+["haberkorn", ["loz", "tes", "hyd", "pneu", "oopp", "manip"], "ložiska, řemeny, těsnění, hadice, pneumatika, OOPP, vázací prostředky"],
+["hajdik tooling", ["form"], "vstřikovací formy"],
+["hampson", ["obr"], ""],
+["hansa-flex", ["hyd"], "hydraulické hadice, šroubení, servis hydrauliky"],
+["hays", ["pers"], ""],
+["hcs centrum", ["manip", "hyd"], "hydraulické jeřáby a nástavby, servis hydrauliky (Planá)"],
+["henkel", ["lep"], "lepidla Loctite, Teroson"],
+["hennlich", ["loz", "tes", "hyd", "manip"], "ložiska, těsnění, hadice, průmyslové komponenty"],
+["hewlett packard", ["it"], ""],
+["hp inc", ["it"], ""],
+["hexagon", ["met"], "3D měřicí stroje, skenery"],
+["hhnet", ["it", "ener"], "internet (Tábor)"],
+["hhw - hommel", ["nar", "rez"], "nářadí, nástroje, dílenské vybavení"],
+["hilti", ["nar", "spoj"], "elektronářadí, kotvy, upevňovací technika"],
+["hiwin", ["loz", "rob", "mot"], "lineární vedení, kuličkové šrouby, roboty"],
+["hofmann wizard", ["pers"], ""],
+["holab", ["met"], "laboratorní a zkušební přístroje"],
+["holz trade", ["hut"], "dřevo"],
+["hotset", ["form", "ele"], "topná tělesa, topné patrony, termočlánky"],
+["hp kovo tools", ["obr", "form"], "nástrojárna, kovovýroba (Planá)"],
+["hp tools", ["form"], "nástroje"],
+["ht floor", ["stav"], "průmyslové podlahy"],
+["hydac", ["hyd", "filt"], "hydraulika, hydraulické filtry, akumulátory (Planá)"],
+["ibs scherer", ["chem"], "mycí stoly a čištění dílů"],
+["ict pro", ["it"], ""],
+["ifm electronic", ["aut"], "senzory, snímače, IO-Link"],
+["illko", ["obr", "aut"], ""],
+["imcd", ["chem"], ""],
+["in-gastro", ["gastro"], ""],
+["inchema", ["chem"], "chemikálie"],
+["industrietechnik", ["skl", "loz"], ""],
+["innomotics", ["mot"], "elektromotory, pohony"],
+["instala-mont", ["stav"], ""],
+["interroll", ["manip"], "dopravníky, válečky"],
+["iron mountain", ["porad"], "archivace dokumentů"],
+["istyle", ["it"], "Apple"],
+["ivar", ["hyd", "cerp"], "armatury, ventily"],
+["ixperta", ["it"], ""],
+["j.a.clean", ["uklid"], ""],
+["jahla", ["vzt"], "vzduchotechnika, klimatizace, chlazení (Milevsko)"],
+["jumo", ["aut", "met"], "regulátory a snímače teploty"],
+["jungheinrich", ["manip", "skl"], "VZV, paletové vozíky, regály"],
+["kaiser + kraft", ["skl", "manip", "obal", "nar", "oopp", "bezp"], "dílenské a skladové vybavení, vozíky, regály, obalový materiál"],
+["kak computers", ["it"], ""],
+["kalibracni", ["met"], "kalibrace měřidel"],
+["kalibracni laborator", ["met"], "kalibrace měřidel"],
+["kalist", ["obr"], ""],
+["karas pily", ["rez"], "pily, pilové kotouče"],
+["kardex", ["skl"], "automatické sklady, výtahové regály"],
+["lederzentrum", ["text"], "kůže"],
+["katko", ["obr"], ""],
+["keb automation", ["aut", "mot"], "frekvenční měniče, pohony"],
+["keypack", ["obal"], "obaly"],
+["kiefel", ["form"], "stroje pro tvarování a svařování plastů"],
+["kivnon", ["rob", "manip"], "AGV / autonomní vozíky"],
+["kj-tech", ["obr"], ""],
+["kleentek", ["chem", "filt"], "čištění oleje, elektrostatické filtry"],
+["kluber", ["maz"], "speciální maziva"],
+["knap industrietechnik", ["obr", "skl"], ""],
+["konecranes", ["manip"], "jeřáby, kladkostroje, servis"],
+["kovonastroje", ["nar", "rez"], "nářadí, nástroje"],
+["kovovyroba zihlo", ["obr"], "kovovýroba"],
+["kozich kovo", ["obr"], "kovovýroba"],
+["kraintek", ["obr"], ""],
+["krautzberger", ["bar"], "stříkací pistole, lakovací technika"],
+["krok cz", ["form"], ""],
+["kromexim", ["manip"], "VZV, manipulační technika"],
+["ksq ", ["porad"], ""],
+["ktk blansko", ["obr"], ""],
+["kubousek", ["it", "porad"], ""],
+["kuda packaging", ["obal"], "obaly"],
+["kuehne+nagel", ["dop"], ""],
+["kzb-kalibrace", ["met"], "kalibrace"],
+["labimex", ["met", "chem"], "laboratorní potřeby"],
+["laser servis", ["obr"], "laserové řezání"],
+["latop", ["ener"], "pelety, vytápění (Tábor)"],
+["lepiky", ["lep"], "lepidla"],
+["level instruments", ["aut", "met"], "hladinoměry, snímače tlaku"],
+["liftmade", ["manip"], "výtahy"],
+["limex-technik", ["obr"], ""],
+["linde gas", ["svar"], "technické plyny"],
+["linde material handling", ["manip"], "VZV Linde"],
+["lontech", ["bar"], "povrchové úpravy"],
+["lubricant", ["maz"], "maziva"],
+["lubtec", ["maz"], "maziva"],
+["lyreco", ["kanc", "oopp", "chem"], "kancelářské potřeby, hygiena, OOPP"],
+["m&b calibr", ["met"], "kalibrace"],
+["mako color", ["bar"], ""],
+["manutan", ["skl", "manip", "obal", "oopp", "kanc", "nar", "bezp"], "dílenské a skladové vybavení, vozíky, obalový materiál, OOPP"],
+["manpower", ["pers"], ""],
+["marius pedersen", ["uklid"], "odpady"],
+["mateco", ["manip"], "pronájem pracovních plošin"],
+["materialise", ["3d"], "3D tisk"],
+["matys", ["obr"], ""],
+["maximator", ["hyd", "pneu"], "vysokotlaká technika"],
+["mcae systems", ["3d", "it"], "3D tiskárny, CAD software"],
+["meatest", ["met"], "kalibrátory, kalibrace"],
+["mebo-weld", ["svar"], "svařovací technika"],
+["mechatronic", ["aut"], ""],
+["mepac", ["obal"], ""],
+["mercor", ["bezp", "poz"], "požární ochrana, vrata"],
+["metalimpex", ["hut"], "hutní materiál"],
+["metaltrade", ["hut"], "hutní materiál"],
+["metalvis", ["spoj"], "spojovací materiál"],
+["mewa", ["uklid", "oopp", "chem"], "pronájem utěrek a pracovních oděvů"],
+["micro-epsilon", ["aut", "met"], "laserové a měřicí senzory"],
+["mipa", ["bar"], "barvy, laky"],
+["modelarna liaz", ["form", "obr"], "modely, přípravky"],
+["mold-tech", ["form"], "textury forem"],
+["montako", ["stav"], ""],
+["mostr welding", ["svar"], ""],
+["mr vyroba reklamy", ["tisk"], "reklama, polepy, cedule"],
+["murtfeldt", ["plast"], "plastové polotovary, kluzné lišty"],
+["mv technik", ["obr"], ""],
+["nastrojarna plzen", ["form"], "nástrojárna"],
+["nastroje-k", ["nar", "rez"], "nářadí a nástroje (Tábor)"],
+["nch czechoslov", ["chem", "maz"], "průmyslová chemie a maziva"],
+["novaferm", ["bezp"], "průmyslová vrata"],
+["novakon", ["form", "obr"], ""],
+["novapax", ["obal"], "obaly, balicí materiál"],
+["nwt computer", ["it"], "IT (Tábor)"],
+["o2 czech", ["ener", "it"], ""],
+["obal expert", ["obal"], "obaly, fólie, pásky, balicí technika"],
+["oem automatic", ["aut", "pneu", "mot"], "automatizační komponenty, pneumatika, pohony"],
+["oerlikon balzers", ["bar", "rez"], "povlakování nástrojů"],
+["officeo", ["kanc"], "kancelářské potřeby"],
+["olympus", ["met"], "mikroskopy, endoskopy"],
+["one3d", ["3d"], ""],
+["optik instruments", ["met"], "mikroskopy, optika"],
+["otavan", ["oopp"], "pracovní oděvy"],
+["palstat", ["skl", "manip"], ""],
+["parker servis", ["hyd", "pneu", "filt"], "hydraulika, pneumatika, filtry Parker"],
+["pewag", ["loz", "manip"], "řetězy, vázací prostředky"],
+["pilous", ["rez"], "pásové pily"],
+["pk servis", ["loz", "tes", "maz"], "ložiska, lineární vedení, řemeny, řetězy, maziva (Tábor)"],
+["plast partner", ["plast"], ""],
+["plosiny rybacek", ["manip"], "pracovní plošiny"],
+["ppg deco", ["bar"], "barvy"],
+["prakt", ["obr"], ""],
+["printaris", ["tisk"], ""],
+["prodejna po", ["poz"], "požární ochrana"],
+["profi-office", ["kanc"], ""],
+["profylax", ["chem", "uklid"], "hygiena, dezinfekce"],
+["projekty po", ["poz"], "požární ochrana"],
+["protrade", ["nar"], ""],
+["prusa research", ["3d"], "3D tiskárny Prusa, filamenty, náhradní díly"],
+["prumyslove systemy", ["aut"], ""],
+["pumpa, a.s", ["cerp"], "čerpadla"],
+["radwell", ["aut", "mot", "ele"], "náhradní díly automatizace a elektroniky, i neobvyklé a nedostupné, opravy"],
+["raben", ["dop"], ""],
+["randstad", ["pers"], ""],
+["raprint", ["tisk"], ""],
+["rem-technik", ["svar", "nar"], "svařovací technika"],
+["reo amos", ["ele"], "elektrotechnika"],
+["rhenus", ["dop"], ""],
+["ricoh", ["it", "tisk"], "kopírky, multifunkční tiskárny"],
+["rittal", ["ele", "vzt"], "rozvaděčové skříně, chlazení rozvaděčů"],
+["robot protect", ["rob", "oopp"], "ochranné obleky pro roboty"],
+["rockwell", ["aut"], "PLC Allen-Bradley, pohony"],
+["rottig", ["ele"], ""],
+["rovs", ["vzt"], "servis vzduchotechniky"],
+["rubix", ["loz", "tes", "pneu", "hyd", "nar", "maz", "oopp", "mot"], "ložiska, řemeny, těsnění, pneumatika, hydraulika, nářadí, maziva – široký sortiment MRO"],
+["rusfil", ["text"], "nitě"],
+["samad", ["aut", "obr"], ""],
+["schneider electric", ["ele", "aut"], "jističe, stykače, PLC, měniče"],
+["schoeller allibert", ["obal"], "plastové přepravky a boxy"],
+["schunk", ["pneu", "rob"], "chapadla, upínací technika"],
+["schwer fittings", ["hyd"], "nerezová šroubení a fitinky"],
+["seall", ["tes"], "těsnění"],
+["semaco", ["form", "it"], ""],
+["sensit", ["aut", "met"], "snímače teploty"],
+["servisbal", ["obal"], "obaly"],
+["sew-eurodrive", ["mot"], "převodové motory, měniče"],
+["seyfor", ["it"], ""],
+["sick spol", ["aut"], "senzory, světelné závory, laserové skenery"],
+["siemens", ["aut", "ele", "mot"], "PLC, měniče, elektro"],
+["sikla", ["skl", "spoj"], "montážní systémy"],
+["silon", ["plast"], "plasty a vlákna (Planá)"],
+["smc industrial", ["pneu", "aut"], "pneumatika – válce, ventily, šroubení, hadičky"],
+["solidify", ["3d"], "3D tisk"],
+["sonepar", ["ele"], "elektroinstalační materiál – velkoobchod (ELEKTRAM)"],
+["soptik", ["poz"], "požární technika"],
+["spea", ["aut"], ""],
+["specion", ["porad", "met"], ""],
+["speedcard", ["tisk"], "karty, identifikace"],
+["sroubarna turnov", ["spoj"], "šrouby"],
+["ssi schaefer", ["skl", "obal"], "regály, plastové boxy"],
+["ssi schafer", ["skl"], "skladové systémy"],
+["stanley black", ["nar", "spoj"], "nářadí, nýtovací technika"],
+["staubli", ["rob", "pneu"], "roboty, rychlospojky"],
+["steker", ["obr"], "CNC obrábění na zakázku (Tábor)"],
+["stlaser", ["obr"], "laserové řezání"],
+["stoklasa", ["text"], "textilní galanterie, nitě, zipy"],
+["s-tools", ["rez", "form"], "nástroje"],
+["stow", ["skl"], "regály"],
+["strabag", ["stav"], ""],
+["stryhal", ["nar", "rez", "komp"], "nářadí, nástroje, vrtačky, brusky, kompresory (Tábor)"],
+["sws", ["obr"], ""],
+["tapex", ["lep", "obal"], "lepicí pásky"],
+["tb epox", ["lep", "chem"], ""],
+["technicoat", ["bar"], "povrchové úpravy"],
+["technoclean", ["chem", "uklid"], ""],
+["tech-care", ["aut"], ""],
+["techsoft", ["it"], ""],
+["tente", ["manip"], "kolečka a kladky"],
+["tercie handicap", ["porad"], "chráněná dílna (Planá)"],
+["tesa tape", ["lep"], "lepicí pásky tesa"],
+["testo", ["met"], "teploměry, vlhkoměry, měřicí přístroje"],
+["testovaci technika", ["met"], ""],
+["titan plastimex", ["plast"], ""],
+["tool werkzeugbau", ["form"], ""],
+["tool-temp", ["form"], "temperační zařízení"],
+["top instruments", ["met"], "měřicí přístroje"],
+["total ceska", ["maz"], "oleje a maziva"],
+["toyota material handling", ["manip"], "VZV, paletové vozíky"],
+["trenkwalder", ["pers"], ""],
+["tribotec", ["maz"], "maziva, mazací systémy"],
+["tricor packaging", ["obal"], ""],
+["trilogiq", ["skl"], "trubkové systémy, lean regály, spádové regály"],
+["troax", ["bezp"], "ochranné oplocení strojů"],
+["tubes international", ["hyd", "tes"], "hadice, armatury, těsnění"],
+["tuev sued", ["porad", "met"], "revize, certifikace"],
+["turck", ["aut", "ele"], "senzory, konektory"],
+["tyrol truck", ["manip"], ""],
+["tyros", ["manip", "bezp"], "nakládací můstky, vrata"],
+["unimagnet", ["aut", "manip"], "magnety, magnetické upínání"],
+["unimetra", ["met"], "měřidla"],
+["unisvar", ["svar"], "svařovací technika a materiál (Planá)"],
+["ups ", ["dop"], ""],
+["united parcel", ["dop"], ""],
+["vahy cb", ["met"], "váhy"],
+["vakuum bohemia", ["komp"], "vakuová technika"],
+["vakuum technik", ["komp", "pneu"], "vakuová technika, přísavky"],
+["valve control", ["hyd"], "ventily, armatury"],
+["vem tschechien", ["obr"], ""],
+["verder", ["cerp"], "čerpadla"],
+["vmm spol", ["form"], "normálie pro formy (Strack)"],
+["vodafone", ["ener"], ""],
+["vogel electric", ["ele"], ""],
+["vondra automation", ["aut"], ""],
+["vp industry", ["aut", "rob"], ""],
+["vsj-metal", ["obr"], "kovovýroba (Planá)"],
+["vwr", ["met", "chem"], "laboratorní potřeby a chemikálie"],
+["weicon", ["lep", "maz", "nar"], "lepidla, tmely, technické spreje, odizolovací nástroje"],
+["welco", ["svar"], ""],
+["wittmann", ["form", "rob"], "manipulátory, temperace, sušárny pro vstřikování"],
+["wurth", ["spoj", "nar", "lep", "maz", "chem", "oopp", "ele", "rez"], "spojovací materiál, nářadí, chemie, lepidla, OOPP, elektro"],
+["yale", ["manip"], "VZV, kladkostroje"],
+["zetes", ["it", "tisk"], "čárové kódy, štítky, mobilní terminály"],
+["zwickroell", ["met"], "zkušební stroje"],
+["stransky a petrzik", ["obr"], ""],
+["stryhal", ["nar"], ""],
+["kowa", ["obr"], ""],
+["techni trade", ["nar"], ""],
+["rex stav", ["stav"], ""],
+["leadstav", ["stav"], ""],
+["pp - stavby", ["stav"], ""],
+["ekostavby", ["stav"], ""],
+["imstavex", ["stav"], ""],
+["vaku stav", ["stav"], ""],
+["projekt-construct", ["stav"], ""],
+["brunel", ["pers"], ""],
+["tiskarna", ["tisk"], ""],
+["bottling printing", ["tisk"], ""],
+["gx solutions", ["it"], ""],
+["t-systems", ["it"], ""],
+["it enterprise", ["it"], ""],
+["t-mobile", ["ener"], ""],
+["dragon internet", ["it", "ener"], ""],
+["autoslužby", ["auta"], ""],
+["autosluzby", ["auta"], ""],
+["at car", ["auta"], ""],
+["drivalia", ["auta"], ""],
+["chg-meridian", ["it"], "leasing IT"],
+["qad europe", ["it"], "ERP QAD"],
+["smarty", ["it"], ""],
+["hipos", ["obr"], ""],
+["mavis", ["obr"], ""],
+["accord group", ["porad"], ""],
+["datio", ["it"], ""],
+["datria", ["it"], ""],
+["gamin", ["obr"], ""],
+["vasdor", ["obr"], ""],
+["innovamont", ["seri"], ""],
+["pintech", ["obr"], ""],
+["liftmade", ["manip"], ""],
+["tesort", ["porad"], ""],
+["velox", ["it"], ""],
+["linstram", ["obr"], ""],
+["chvalis", ["obr"], ""],
+["exactec", ["obr"], ""],
+["pts josef solnar", ["obr"], ""],
+["richvalsky", ["obr"], ""],
+["machine building", ["obr"], ""],
+["mepl industry", ["obr"], ""],
+["megatech", ["form", "obr"], ""],
+["filkom", ["obr"], ""],
+["jiri hamouz", ["obr"], "zámečnictví"],
+["treservis", ["obr"], ""],
+["unikol", ["obr"], ""],
+["vacula", ["obr"], ""],
+["vratmont", ["stav"], ""],
+["sitttech", ["aut"], ""],
+["sittech", ["aut"], ""],
+["spectra spol", ["obr"], ""],
+["primabilavcik", ["obr"], ""],
+["prima bilavcik", ["obr"], ""],
+["prumex", ["obr"], ""],
+["navitas", ["obr"], ""],
+["natis", ["obr"], ""],
+["kovaz", ["obr"], ""],
+["jimalu", ["obr"], ""],
+["luksik-promex", ["obr"], ""],
+["lumasteel", ["hut", "obr"], ""],
+["international metal plast", ["obr", "plast"], ""],
+["javex-trade", ["obr"], ""],
+["jetty", ["obr"], ""],
+["sollau", ["obr", "rob"], "stroje a manipulátory"],
+["swepro", ["obr"], ""],
+["bdi czech", ["obr"], ""],
+["balakov", ["obr"], ""],
+["canny industry", ["obr"], ""],
+["amenit", ["obr"], ""],
+["comprex", ["komp"], ""],
+["lari cz", ["obr"], ""],
+["pavel zezulka", ["obr"], ""],
+["gienger", ["obr"], ""],
+["cmas", ["obr"], ""],
+["abel", ["it"], ""],
+["elvira", ["ele"], ""],
+["elvia", ["ele"], ""],
+["synett", ["it"], ""],
+["hollen", ["pers"], ""],
+["work service", ["pers"], ""],
+["manuvia", ["pers"], ""],
+["persomax", ["pers"], ""],
+["strojpex personal", ["pers"], ""],
+["palama job", ["pers"], ""],
+["jobka", ["pers"], ""],
+["delta invest job", ["pers"], ""],
+["long work", ["pers"], ""],
+["edymax", ["pers"], ""],
+["alma career", ["pers"], ""],
+["dobra agentura", ["pers"], ""],
+["agentura sun home", ["pers"], ""],
+["lama agency", ["pers"], ""],
+["sentor", ["pers"], ""],
+["grape sc", ["pers"], ""],
+["korn ferry", ["pers"], ""],
+["pedersen & partners", ["pers"], ""],
+["altro", ["pers"], ""],
+["mc roy", ["pers"], ""],
+["hr consult", ["pers"], ""],
+["nonstop consulting", ["pers"], ""],
+["kubousek", ["it"], ""],
+["cbre", ["stav"], ""],
+["panattoni", ["stav"], ""],
+["ctp bohemia", ["stav"], ""],
+["ok sts", ["obr"], ""],
+["tiyo", ["obr"], ""],
+["techno", ["obr"], ""],
+["technoline", ["obr"], ""],
+["tech con", ["obr"], ""],
+["brabec", ["vzt"], ""],
+["studio d - akustika", ["stav"], "akustika"],
+["tribotec", ["maz"], ""],
+["johnson controls building", ["vzt", "poz"], "technika budov, HVAC, požární systémy"],
+["johnson controls int", ["vzt"], ""],
+["vyšky.morava", ["stav"], "výškové práce"],
+["vysky.morava", ["stav"], "výškové práce"],
+["vodaservis", ["cerp"], ""],
+["touax", ["stav"], "kontejnery, modulové stavby"],
+["minerva ceska", ["text"], "průmyslové šicí stroje a díly"],
+["torwegge", ["manip"], "kola pro manipulační techniku"],
+["avaya", ["it"], ""],
+["solitea", ["it"], ""],
+["xertec", ["it"], ""],
+["topmes", ["it"], "MES systémy"],
+["itoss", ["it"], ""],
+["hill+knowlton", ["porad"], ""],
+["bickel & wolf", ["porad"], ""],
+["courtin", ["porad"], ""],
+["klepis prevent", ["porad"], "BOZP"],
+["opis engineering", ["porad"], ""],
+["fiv engineering", ["porad"], ""],
+["advanced engineering", ["porad"], ""],
+["gqsystems", ["porad"], ""],
+["value 4", ["porad"], ""],
+["support q", ["porad"], ""],
+["idiada", ["porad", "met"], "testování"],
+["prague british", ["uradi"], ""],
+["dopravni podnik", ["dop"], ""],
+["faurecia", ["seri"], ""],
+["gestamp", ["seri"], ""],
+["magna", ["seri"], ""],
+["antolin", ["seri"], ""],
+["reliance worldwide", ["hyd"], "rychlospojky a armatury"],
+["te-spol fm", ["uklid"], ""],
+["regaz", ["svar"], "propan, LPG"],
+["vemex", ["ener"], ""]
+];
+const HEUR = [[["celni urad", "financni urad", "fu pro", "krajsky", "mestsky urad", "magistrat", "ministerstvo", "urad prace", "obec ", "mesto ", "oblastni inspektorat", "specializovany financni", "cesky telekomunikacni", "krajska hygienicka", "zdravotni ustav", "technicka inspekce", "vezenska", "ustecky kraj", "soud", "komora", "svaz ", "materska skola", "zs a ms", "skola", "vysoke uceni", "iaeste", "charita", "diakonie", "dum s pecovatelskou", "senior-dum", "nadacni", "z.s", "spolek", "o.p.s", "tj lokom", "tj spartak", "fc silon", "sraz", "pivni", "ceska televize", "cesky rozhlas"], ["uradi"]], [["mudr", "nemocnice", "ordinace", "medica", "zdravotni", "emedic", "teamprevent", "fyzlab", "maxpharma"], ["zdrav"]], [["logist", "cargo", "sped", "freight", "transport", "trans ", "express", "dhl", "dsv", "fedex", "shipping", "forwarding", "nieten", "multitrans", "redtrans", "rybka", "sevensped", "stebal", "convoi", "easyflyers", "pactra", "panalpina", "aquita", "jk logistika", "preymesser", "ait worldwide", "nippon express", "hellmann", "samedaylogistics", "mark2"], ["dop"]], [["consult", "partners", "advisory", "deloitte", "ernst", "pricewaterhouse", "mazars", "akademie", "training", "languages", "gopas", "educio", "advokat", "judr", "white & case", "havelkova", "bartos", "business development", "institut", "management", "kpmg", "wolters kluwer", "economia", "skrivanek", "european standards"], ["porad"]], [["personal", "job", "recruit", "career", "agentura"], ["pers"]], [["energie", "energy", "elektrarne", "vodovody", "spp cz", "gasnet", "pluxee", "up ceska", "sodexo"], ["ener"]], [["pojist", "banka", "sporitelna", "american express", "ccs ", "econet", "ayvens", "drivalia", "lease"], ["porad"]], [["gastro", "catering", "stravovani", "delikomat", "aramark", "orea", "hotel", "parkhotel"], ["gastro"]], [["facility", "clean", "uklid", "pedersen", "fcc"], ["uklid"]], [["elektro", "electric"], ["ele"]], [["kalibr"], ["met"]], [["obal", "packag", "pack"], ["obal"]], [["plast"], ["plast"]], [["kovo", "metal", "strojir", "nastrojar", "tool"], ["obr"]], [["computer", "software", "inet ", "digital"], ["it"]], [["stav", "stavby", "mont"], ["stav"]], [["automotive", "automative", "skoda auto"], ["seri"]]];
+const FOREIGN = [
+["hoffmann group system", "DE", ["nar", "rez", "met", "oopp", "skl", "spoj"], "Hoffmann Group – nářadí, řezné nástroje, měřidla, OOPP, dílenské vybavení (GARANT)"],
+["hoffmann gmbh qualitaetswerkzeuge", "DE", ["nar", "rez", "met"], "Hoffmann – nářadí a nástroje"],
+["conrad electronic se", "DE", ["ele", "it", "aut", "nar", "met", "bat"], "Conrad – elektronika, elektro, nářadí, měřicí přístroje"],
+["rs components gmbh", "DE", ["ele", "aut", "nar", "met", "pneu", "loz", "bat"], "RS Components – elektronika, automatizace, nářadí, MRO"],
+["misumi europa", "DE", ["loz", "spoj", "pneu", "skl", "aut", "obr"], "MISUMI – strojní normálie, lineární vedení, konfigurovatelné díly"],
+["madler gmbh", "DE", ["loz", "mot"], "Mädler – ozubená kola, řemeny, pohonné komponenty"],
+["norelem", "DE", ["spoj", "loz", "manip"], "norelem – strojní normálie, upínací prvky, ovládací prvky"],
+["heinrich kipp", "DE", ["spoj", "manip"], "KIPP – upínací technika, normálie, ovládací prvky"],
+["meusburger", "AT", ["form"], "Meusburger – normálie pro formy a nástroje"],
+["hasco", "DE", ["form"], "HASCO – normálie pro formy, horké vtoky"],
+["strack norma", "DE", ["form"], "Strack – normálie pro formy"],
+["igus gmbh", "DE", ["loz", "ele", "plast"], "igus – plastová kluzná ložiska, energetické řetězy, kabely"],
+["item industrietechnik", "DE", ["skl", "hut"], "item – hliníkové profily a stavebnice"],
+["keyence deutschland", "DE", ["aut", "met"], "Keyence – senzory, měřicí systémy, kamery, mikroskopy"],
+["phoenix contact deutschland", "DE", ["ele", "aut"], "Phoenix Contact – svorky, konektory, zdroje, relé"],
+["pilz gmbh", "DE", ["aut"], "Pilz – bezpečnost strojů, bezpečnostní relé"],
+["reichelt elektronik", "DE", ["ele", "it"], "reichelt – elektronické součástky"],
+["bosch rexroth ag | lohr", "DE", ["hyd", "loz", "mot", "aut"], "Bosch Rexroth – hydraulika, lineární technika, pohony"],
+["kaeser kompressoren", "DE", ["komp"], "Kaeser – kompresory"],
+["rajapack", "SK", ["obal", "lep"], "RAJA – obaly, krabice, fólie, pásky, dávkovače pásky"],
+["karcher slovakia", "SK", ["uklid", "chem"], "Kärcher – úklidová technika"],
+["rubix slovakia", "SK", ["loz", "tes", "pneu", "hyd", "nar", "maz"], "Rubix – MRO sortiment"],
+["3m slovensko", "SK", ["lep", "rez", "oopp", "chem"], "3M – lepicí pásky, brusivo, OOPP"]
+];
+
+/* Služby a úřady se ve výsledcích skrývají, pokud uživatel nezaškrtne „Zobrazit i služby". */
+const SVC = ['dop','pers','porad','uradi','ener','zdrav','gastro','auta','uklid'];
+/* Města v okolí Plané nad Lužnicí — dodavatel odtud dostane značku „v okolí". */
+const NEAR = ['tabor','plana nad luznici','sezimovo','chotoviny','milevsko','sobeslav','chynov','veseli nad luznici',
+  'ceske budejovice','pisek','jindrichuv hradec','strakonice','bechyne','trebon','janovice','rudolfov','suchdol nad luznici','ledec'];
+/* Synonyma, která lidi píšou jinak, než je slovo v CATS. */
+const SYN = {lepenka:'paska',lepenky:'pasky',izolepa:'paska',davkovac:'odvijec',odvijec:'davkovac',okrouzek:'oring',
+  'o-krouzek':'oring',hasak:'hasici',flexa:'bruska',jesterka:'paletovy',vzv:'vozik',plyn:'plyny',gufero:'tesneni',
+  simering:'gufero',lepidlo:'lepidla',sroubek:'sroub',vruty:'vrut'};
+const EXAMPLES = ['dávkovač lepenky','těsnění','ložisko','pneumatický ventil','hasicí přístroj','svářecí drát',
+  'rukavice','filament','senzor','hadice','etikety','regál'];
+const CHUNK_BYTES = 650000;   // dokument ve Firestore smí mít max. 1 MiB
+
+/* ===== pomocné ===== */
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const T = s => (window.T ? window.T(s) : s);
+const fold = s => String(s??'').normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/[^\x00-\x7f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+const words = s => fold(s).split(/[^a-z0-9\-]+/).filter(w=>w.length>1);
+const stem = w => w.length>6 ? w.slice(0,w.length-2) : w.length>4 ? w.slice(0,w.length-1) : w;
+const plural = n => n===1 ? 'dodavatel' : (n>=2&&n<=4) ? 'dodavatelé' : 'dodavatelů';
+const numCz = n => Number(n||0).toLocaleString('cs-CZ');
+const tsCz = t => { try{ const d=t&&t.toDate?t.toDate():(t?new Date(t):null); return d?d.toLocaleString('cs-CZ',{day:'numeric',month:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—'; }catch(e){ return '—'; } };
+
+if(window.registerI18N) window.registerI18N({
+  'Dodavatelé – kde poptat':'Suppliers – where to buy',
+  'Napiš díl nebo materiál a uvidíš schválené dodavatele, u kterých ho můžeš poptat.':'Type a part or material and see approved suppliers you can request it from.',
+  'Hledat':'Search','Zkus:':'Try:',
+  'Nejdřív firmy z okolí Tábora':'Nearby suppliers first',
+  'Zahrnout vybrané zahraniční distributory':'Include selected foreign distributors',
+  'Zobrazit i služby a úřady':'Show services and authorities too',
+  'Hledat název i v celosvětovém seznamu':'Also search names in the worldwide list',
+  '⭱ Nahrát nový seznam':'⭱ Upload new list',
+  'Načítám seznam dodavatelů…':'Loading supplier list…',
+  'Připojuji se k Firebase…':'Connecting to Firebase…',
+  'Kopírovat DIČ':'Copy VAT ID','Web firmy':'Company web',
+});
+
+/* ===== stav ===== */
+let me=null, authReady=false, loading=false, loadErr='', meta=null, base=null;
+let loginBusy=false, loginErr='', toastMsg='', toastKind='', toastT=null;
+let q='', sel=null, limit=40, imp=null;
+let opt = {near:false, foreign:true, svc:false, all:false};
+try{ Object.assign(opt, JSON.parse(localStorage.getItem('dod-opt')||'{}')); }catch(e){}
+const saveOpt = () => { try{ localStorage.setItem('dod-opt', JSON.stringify(opt)); }catch(e){} };
+
+/* ===== zpracování surových řádků → vyhledávací data =====
+   Uložený řádek: [název, město, adresa, PSČ, země, DIČ, číslo dodavatele, Purchase type, Supplier type] */
+function classify(fname, ptype){
+  let cats=[], notes=[], src='';
+  for(const [pat,cs,note] of MAP){
+    if(fname.includes(pat)){
+      for(const c of cs) if(!cats.includes(c)) cats.push(c);
+      if(note && !notes.includes(note)) notes.push(note);
+    }
+  }
+  if(cats.length) src='known';
+  if(!cats.length && ptype==='DIR'){ cats=['seri']; src='dir'; }
+  if(!cats.length){
+    for(const [pats,cs] of HEUR){ if(pats.some(p=>fname.includes(p))){ cats=[...cs]; src='name'; break; } }
+  }
+  return {cats, note:notes.join('; '), src};
+}
+function buildBase(rows){
+  const main=new Map(), other=[], foreignRows=[];
+  for(const r of rows){
+    const [n,c,a,z,co,d,code,pt,st]=r;
+    if(co==='CZ' && st==='3RD'){
+      const fname=fold(n)+' ';
+      const key=(d||fname)+'|'+co;
+      const ex=main.get(key);
+      if(ex){ if(!ex.codes.includes(code)) ex.codes.push(code); continue; }
+      const k=classify(fname, pt);
+      main.set(key,{n,c,a,z,co,d,codes:[code],t:pt,cat:k.cats,note:k.note,src:k.src});
+    } else { other.push(r); if(co!=='CZ') foreignRows.push(r); }
+  }
+  for(const [pat,cc,cs,note] of FOREIGN){
+    const [pn,pc]=pat.split(' | ');
+    const m=foreignRows.filter(r=>r[4]===cc && fold(r[0]).includes(pn) && (!pc || fold(r[1]).includes(pc)));
+    if(!m.length) continue;
+    const r=m[0], key=(r[5]||fold(r[0]))+'|'+cc;
+    if(main.has(key)) continue;
+    main.set(key,{n:r[0],c:r[1],a:r[2],z:r[3],co:cc,d:r[5],codes:[...new Set(m.map(x=>x[6]))].slice(0,3),t:r[7],cat:cs,note,src:'known'});
+  }
+  const list=[...main.values()];
+  for(const x of list){ x.near = x.co==='CZ' && NEAR.some(p=>fold(x.c).includes(p)); x.nw=words(x.note); x.nmw=words(x.n); x.fn=fold(x.n); }
+  const catW={}; for(const k in CATS) catW[k]=words(CATS[k][1]+' '+CATS[k][0]);
+  return {main:list, other, otherF:other.map(r=>fold(r[0])), catW};
+}
+
+/* ===== hledání ===== */
+const tokMatch = (qt,ws) => { const s=stem(qt); return ws.some(w=>w.startsWith(s) || (w.length>=5 && qt.startsWith(stem(w)))); };
+const STOP = ['pro','nebo','the','and','na','do','od'];
+const expand = s => words(s).filter(w=>w.length>=3 && !STOP.includes(w)).map(w=>SYN[w]?[w,SYN[w]]:[w]);
+function search(s){
+  const groups=expand(s), fq=fold(s);
+  const catScore={};
+  for(const k in base.catW){ let n=0;
+    for(const g of groups) if(g.some(t=>tokMatch(t,base.catW[k]))) n++;
+    if(fq.length>3 && fold(CATS[k][1]).includes(fq)) n+=1.5;
+    if(n) catScore[k]=n; }
+  const out=[];
+  for(const x of base.main){
+    if(!opt.foreign && x.co!=='CZ') continue;
+    let sc=0; const hits=[];
+    for(const c of x.cat) if(catScore[c]){ hits.push(c); sc=Math.max(sc,catScore[c]*10); }
+    if(x.cat.length>1 && hits.length) sc+=Math.min(hits.length,3);
+    let ns=0, nm=0;
+    for(const g of groups){ if(g.some(t=>tokMatch(t,x.nw))) ns++; if(g.some(t=>t.length>=4 && tokMatch(t,x.nmw))) nm++; }
+    sc += ns*12 + nm*15;
+    if(fq.length>3 && x.fn.includes(fq)) sc+=30;
+    if(!sc) continue;
+    const svcOnly = x.cat.length && x.cat.every(c=>SVC.includes(c));
+    if(svcOnly && !opt.svc && !nm) continue;
+    if(x.cat.includes('seri') && !nm && !ns) continue;
+    if(opt.near && x.near) sc+=8;
+    out.push({x,sc,hits});
+  }
+  out.sort(byScore);
+  return {out,catScore};
+}
+const byScore = (a,b) => b.sc-a.sc || (b.x.co==='CZ')-(a.x.co==='CZ') || a.x.n.localeCompare(b.x.n,'cs');
+
+/* ===== načtení z Firestore =====
+   dodavatele/meta = {chunks, rows, fileName, importedAt, importedBy}
+   dodavatele/c0…cN = {rows:'[[...],...]'} — řádky jako JSON text (Firestore nepovoluje pole v poli). */
+async function loadData(){
+  loading=true; loadErr=''; render();
+  try{
+    const m=await getDoc(doc(db,'dodavatele','meta'));
+    if(!m.exists()){ meta=null; base=null; loading=false; render(); return; }
+    meta=m.data();
+    const parts=await Promise.all(Array.from({length:meta.chunks||0},(_,i)=>getDoc(doc(db,'dodavatele','c'+i))));
+    const rows=[]; for(const p of parts) if(p.exists()) rows.push(...JSON.parse(p.data().rows||'[]'));
+    base=buildBase(rows);
+  }catch(e){ loadErr=writeHint(e); }
+  loading=false; render();
+}
+function writeHint(e){
+  const c=String((e&&e.code)||'');
+  if(c.includes('permission')) return 'Server odmítl přístup k seznamu dodavatelů. Buď nejsou publikovaná pravidla Firestore pro kolekci „dodavatele“, nebo nemáš k modulu přístup — napiš Davidovi.';
+  return 'Chyba: '+((e&&e.message)||e);
+}
+
+/* ===== import Supplier list.xlsx ===== */
+let xlsxP=null;
+function loadXlsx(){
+  if(window.XLSX) return Promise.resolve(window.XLSX);
+  if(xlsxP) return xlsxP;
+  xlsxP=new Promise((res,rej)=>{ const s=document.createElement('script');
+    s.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+    s.onload=()=>res(window.XLSX); s.onerror=()=>{ xlsxP=null; rej(new Error('Nepodařilo se stáhnout knihovnu pro čtení Excelu. Zkus to znovu.')); };
+    document.head.appendChild(s); });
+  return xlsxP;
+}
+const COLS = {sup:'supplier', name:'business relation name', addr:'address', zip:'zip code', city:'city', country:'country',
+  dic:'state tax', active:'active', stype:'supplier type', ptype:'purchase type code'};
+async function parseFile(file){
+  const XLSX=await loadXlsx();
+  const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
+  for(const sn of wb.SheetNames){
+    const aoa=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:false});
+    const hi=aoa.slice(0,15).findIndex(r=>r.some(v=>fold(v)==='business relation name'));
+    if(hi<0) continue;
+    const h=aoa[hi].map(v=>fold(v)), ix={};
+    for(const k in COLS) ix[k]=h.indexOf(COLS[k]);   // indexOf = první výskyt (Address je v souboru dvakrát)
+    if(ix.name<0 || ix.country<0) continue;
+    const all=aoa.slice(hi+1).filter(r=>String(r[ix.name]||'').trim());
+    const g=(r,k)=>ix[k]<0?'':String(r[ix[k]]??'').trim();
+    const act=all.filter(r=>ix.active<0 || fold(g(r,'active'))==='yes');
+    const rows=act.map(r=>[g(r,'name'),g(r,'city'),g(r,'addr'),g(r,'zip'),g(r,'country').toUpperCase(),g(r,'dic'),g(r,'sup'),g(r,'ptype').toUpperCase(),g(r,'stype').toUpperCase()]);
+    return {sheet:sn, total:all.length, rows, cz:rows.filter(r=>r[4]==='CZ'&&r[8]==='3RD').length};
+  }
+  throw new Error('V souboru jsem nenašel list se sloupcem „Business Relation Name“. Je to export Supplier list z QAD?');
+}
+const enc=new TextEncoder();
+function chunkRows(rows){
+  const chunks=[]; let cur=[], size=2;
+  for(const r of rows){ const s=enc.encode(JSON.stringify(r)).length+1;
+    if(size+s>CHUNK_BYTES && cur.length){ chunks.push(cur); cur=[]; size=2; }
+    cur.push(r); size+=s; }
+  if(cur.length) chunks.push(cur);
+  return chunks;
+}
+async function runImport(){
+  if(!imp||!imp.parsed||!canWrite()) return;
+  imp.busy=true; render();
+  try{
+    const chunks=chunkRows(imp.parsed.rows);
+    const old=(meta&&meta.chunks)||0;
+    const b=writeBatch(db);
+    chunks.forEach((c,i)=>b.set(doc(db,'dodavatele','c'+i),{rows:JSON.stringify(c)}));
+    for(let i=chunks.length;i<old;i++) b.delete(doc(db,'dodavatele','c'+i));
+    b.set(doc(db,'dodavatele','meta'),{chunks:chunks.length, rows:imp.parsed.rows.length, cz:imp.parsed.cz,
+      fileName:imp.file||'', importedAt:serverTimestamp(), importedBy:me.email||''});
+    await b.commit();
+    imp=null; toast('Seznam dodavatelů je nahraný.'); await loadData();
+  }catch(e){ imp.busy=false; imp.err=writeHint(e); render(); }
+}
+
+/* ===== auth ===== */
+onAuthStateChanged(auth, async user=>{
+  authReady=true;
+  if(!user){ me=null; base=null; meta=null; render(); return; }
+  let d=null; try{ const s=await getDoc(doc(db,'users',user.uid)); d=s.exists()?s.data():null; }catch(e){}
+  me={uid:user.uid, email:user.email, name:(d&&d.name)||(user.email||'').split('@')[0],
+      role:(d&&d.role)||'zadavatel', modules:(d&&d.modules)||{}, positions:(d&&d.positions)||[]};
+  if(!canEnter()){ location.replace('index.html?noaccess=dodavatele'); return; }
+  loadData();
+});
+
+/* ===== vykreslení ===== */
+const app=document.getElementById('app');
+function render(){
+  const ae=document.activeElement, focusQ=ae&&ae.id==='dq', caret=focusQ?ae.selectionStart:null;
+  if(!authReady){ app.innerHTML=splash(T('Připojuji se k Firebase…')); }
+  else if(!me){ app.innerHTML=loginView(); }
+  else app.innerHTML=shell(mainView()) + (imp?impModal():'') + (toastMsg?`<div class="toast ${toastKind}">${esc(toastMsg)}</div>`:'');
+  bind();
+  window.i18nApply && window.i18nApply(app);
+  if(focusQ){ const el=document.getElementById('dq'); if(el){ el.focus(); try{ el.setSelectionRange(caret,caret); }catch(e){} } }
+}
+/* Zabudováno jako záložka v Nákupu (Robert, 12/2026): ?embed=1 = bez záhlaví a okrajů */
+const EMBED = new URLSearchParams(location.search).get('embed')==='1';
+if(EMBED) document.documentElement.classList.add('embed');
+function shell(inner){
+  if(EMBED) return `<main>${inner}</main>`;
+  const uh = window.uheaderHTML ? window.uheaderHTML({module:'Dodavatelé – kde poptat', cur:'dodavatele',
+    user:esc(me.name), email:esc(me.email), level:'', logoutAttr:'data-a="logout"',
+    positions:me.positions||[], mods:me.modules||{}}) : '';
+  return `${uh}<main>${inner}</main>`;
+}
+function mainView(){
+  const top=`<div class="top"><div class="t-ic">🔎</div>
+    <div><h1>${T('Dodavatelé – kde poptat')}</h1>
+    <div class="sub">${T('Napiš díl nebo materiál a uvidíš schválené dodavatele, u kterých ho můžeš poptat.')}</div></div>
+    <div class="right">${canWrite()?`<button class="btn-ghost" data-a="imp-open">${T('⭱ Nahrát nový seznam')}</button>`:''}</div></div>`;
+  if(loadErr) return top+`<div class="notice err">${esc(loadErr)}</div>`;
+  if(loading && !base) return top+`<div class="empty">${T('Načítám seznam dodavatelů…')}</div>`;
+  if(!base) return top+`<div class="notice warn">Seznam dodavatelů ještě nikdo nenahrál. ${canWrite()
+    ?'Klikni na <b>⭱ Nahrát nový seznam</b> a vyber soubor <b>Supplier list.xlsx</b> z QAD.'
+    :'Požádej správce (Davida nebo Kristýnu Norkovou), ať ho nahraje.'}</div>`;
+  return top+`<div class="search">
+      <form class="sbox" data-a="search" role="search">
+        <input id="dq" type="search" autocomplete="off" value="${esc(q)}" placeholder="např. dávkovač lepenky, těsnění, ložisko 6204…" aria-label="Co hledáš">
+        <button type="submit">${T('Hledat')}</button></form>
+      <div class="ex">${T('Zkus:')} ${EXAMPLES.map(e=>`<button type="button" data-a="ex" data-v="${esc(e)}">${esc(e)}</button>`).join('')}</div>
+      <div class="opts">
+        <label><input type="checkbox" data-o="near" ${opt.near?'checked':''}>${T('Nejdřív firmy z okolí Tábora')}</label>
+        <label><input type="checkbox" data-o="foreign" ${opt.foreign?'checked':''}>${T('Zahrnout vybrané zahraniční distributory')}</label>
+        <label><input type="checkbox" data-o="svc" ${opt.svc?'checked':''}>${T('Zobrazit i služby a úřady')}</label>
+        <label><input type="checkbox" data-o="all" ${opt.all?'checked':''}>${T('Hledat název i v celosvětovém seznamu')}</label>
+      </div></div>
+    ${resultsView()}
+    ${footView()}`;
+}
+function resultsView(){
+  const s=q.trim();
+  let out, catScore={};
+  if(!s && !sel){
+    return `<p class="status"><b>${numCz(base.main.length)}</b> dodavatelů se sortimentem k prohledání. Vyber skupinu nebo napiš, co sháníš.</p>${catsView({})}`;
+  }
+  if(sel && !s){
+    out=base.main.filter(x=>x.cat.includes(sel) && (opt.foreign||x.co==='CZ')).map(x=>({x,sc:(opt.near&&x.near)?1:0,hits:[sel]}));
+    out.sort(byScore); catScore[sel]=1;
+  } else {
+    ({out,catScore}=search(s));
+    if(sel) out=out.filter(r=>r.x.cat.includes(sel));
+  }
+  const label = s ? `„${esc(s)}“` : esc(CATS[sel][0]);
+  let h=`<p class="status">${out.length?`<b>${out.length}</b> ${plural(out.length)} pro ${label}${sel&&s?' · skupina '+esc(CATS[sel][0]):''}`:`Pro ${label} jsem nic nenašel.`}</p>${catsView(catScore)}`;
+  if(out.length){
+    h+=`<div class="list">${out.slice(0,limit).map(card).join('')}</div>`;
+    if(out.length>limit) h+=`<button class="more" data-a="more">Zobrazit dalších ${Math.min(40,out.length-limit)} z ${out.length-limit}</button>`;
+  } else h+=`<div class="empty">Zkus obecnější slovo (např. „páska“ místo „páska 50 mm“), nebo vyber skupinu výše. Firmu najdeš i podle názvu — zaškrtni „Hledat název i v celosvětovém seznamu“.</div>`;
+  if(opt.all && s){
+    const fq=fold(s), o=[]; for(let i=0;i<base.other.length && o.length<60;i++) if(base.otherF[i].includes(fq)) o.push(base.other[i]);
+    h+=`<div class="other"><h3>Celosvětový seznam — shoda v názvu (${o.length}${o.length===60?'+':''})</h3>${o.length
+      ? o.map(r=>`<div class="orow"><span><b>${esc(r[0])}</b><br><span class="muted">${esc([r[1],r[4]].filter(Boolean).join(', '))} · č. dodavatele ${esc(r[6])}</span></span><span class="dic">${esc(r[5]||'—')}</span></div>`).join('')
+      : '<div class="orow muted">Žádná firma s tímto názvem.</div>'}</div>`;
+  }
+  return h;
+}
+function catsView(cs){
+  const any=Object.keys(cs).length;
+  let ks=Object.keys(CATS).filter(k=>k!=='seri' && (opt.svc || !SVC.includes(k) || cs[k]));
+  if(any) ks=ks.filter(k=>cs[k]).sort((a,b)=>cs[b]-cs[a]);
+  const cnt=k=>base.main.filter(x=>x.cat.includes(k) && (opt.foreign||x.co==='CZ')).length;
+  return `<div class="cats">${any?'<span class="status" style="margin:0;align-self:center">Odpovídající skupiny:</span>':''}${
+    ks.map(k=>`<button type="button" class="cat${sel===k?' on':''}" data-a="cat" data-k="${k}">${esc(CATS[k][0])}<small>${cnt(k)}</small></button>`).join('')}${
+    sel?'<button type="button" class="cat" data-a="cat" data-k="">× Zrušit skupinu</button>':''}</div>`;
+}
+function card(r){
+  const x=r.x, ico=(x.co==='CZ' && /^CZ\d{8}$/.test(x.d)) ? x.d.slice(2) : '';
+  const b=[];
+  if(x.near) b.push('<span class="badge near">v okolí</span>');
+  if(x.co!=='CZ') b.push(`<span class="badge">zahraničí · ${esc(x.co)}</span>`);
+  if(x.src==='name') b.push('<span class="badge">obor odhadnut z názvu</span>');
+  if(!x.cat.length) b.push('<span class="badge">sortiment neznámý</span>');
+  if(x.t==='DIR') b.push('<span class="badge">přímý materiál (DIR)</span>');
+  return `<article class="card"><div>
+      <div class="nm">${esc(x.n)}</div>
+      <div class="meta">${esc([x.a,x.z,x.c].filter(Boolean).join(', '))} · č. dodavatele ${esc(x.codes.join(', '))}</div>
+      ${x.note?`<div class="nt">${esc(x.note)}</div>`:''}
+      <div class="tags">${x.cat.map(c=>`<span class="tag${r.hits.includes(c)?' hit':''}">${esc(CATS[c][0])}</span>`).join('')}${b.join('')}</div></div>
+    <div class="side"><span class="dic">DIČ <b>${esc(x.d||'—')}</b></span>
+      ${x.d?`<button type="button" data-a="copy" data-v="${esc(x.d)}">${T('Kopírovat DIČ')}</button>`:''}
+      ${ico?`<a href="https://ares.gov.cz/ekonomicke-subjekty?ico=${ico}" target="_blank" rel="noopener">ARES</a>`:''}
+      <a href="https://www.google.com/search?q=${encodeURIComponent(x.n+' '+x.c)}" target="_blank" rel="noopener">${T('Web firmy')}</a></div></article>`;
+}
+function footView(){
+  const unk=base.main.filter(x=>!x.cat.length).length, est=base.main.filter(x=>x.src==='name').length;
+  return `<p class="foot">Seznam: <b>${esc(meta.fileName||'Supplier list')}</b>, nahrál ${esc(meta.importedBy||'—')} ${esc(tsCz(meta.importedAt))}.
+    QAD neobsahuje sortiment. Ten je doplněný v kódu modulu podle znalosti firem, u ${est} firem je obor odhadnutý z názvu
+    a u ${unk} převážně menších firem a živnostníků sortiment neznáme, takže je najdeš jen podle názvu.
+    Před objednávkou vždy ověř DIČ. Ostatních ${numCz(base.other.length)} firem (zahraniční a interní) prohledáš podle názvu.</p>`;
+}
+function impModal(){
+  const p=imp.parsed;
+  return `<div class="modal-bg" data-a="imp-bg"><div class="modal" role="dialog" aria-label="Nahrát seznam dodavatelů">
+    <h2>⭱ Nahrát nový seznam dodavatelů</h2>
+    <div class="body">
+      <div>Vyber export <b>Supplier list.xlsx</b> z QAD (ten, co posílá Kristýna Norková). Nahradí celý dosavadní seznam,
+        sortiment se k firmám doplní sám.</div>
+      ${!p?`<label class="drop" data-drop="1">${imp.reading?'Čtu soubor…':'Přetáhni soubor sem, nebo klikni a vyber'}
+        <span class="sub">.xlsx · list „Data“</span><input type="file" accept=".xlsx,.xls" data-a="imp-file"></label>`:''}
+      ${p?`<div class="kv"><span>Soubor</span><b>${esc(imp.file)}</b>
+        <span>Řádků v souboru</span><b>${numCz(p.total)}</b>
+        <span>Aktivních dodavatelů (nahraje se)</span><b>${numCz(p.rows.length)}</b>
+        <span>Z toho českých třetích stran</span><b>${numCz(p.cz)}</b>
+        ${meta?`<span>Dosud nahráno</span><b>${numCz(meta.rows)} (${esc(tsCz(meta.importedAt))})</b>`:''}</div>
+        ${p.cz<100?'<div class="notice warn">Českých dodavatelů je podezřele málo. Je to opravdu celý Supplier list?</div>':''}`:''}
+      ${imp.err?`<div class="notice err">${esc(imp.err)}</div>`:''}
+    </div>
+    <div class="foot2"><button class="btn-ghost" data-a="imp-close" ${imp.busy?'disabled':''}>Zrušit</button>
+      ${p?`<button class="btn-ok" data-a="imp-run" ${imp.busy?'disabled':''}>${imp.busy?'Nahrávám…':'Nahrát '+numCz(p.rows.length)+' dodavatelů'}</button>`:''}</div>
+  </div></div>`;
+}
+function splash(msg){
+  return `<div class="login-wrap"><div class="login" style="text-align:center"><div class="brand">${logoSvg()}</div>
+    <h2>${T('Dodavatelé – kde poptat')}</h2><p class="s">${esc(msg)}</p></div></div>`;
+}
+function loginView(){
+  return `<div class="login-wrap"><form class="login" id="loginForm">
+    <div class="brand">${logoSvg()}</div><h2>minimo · YFAI</h2><p class="s">${T('Dodavatelé – kde poptat')}</p>
+    ${loginErr?`<div class="loginerr">${esc(loginErr)}</div>`:''}
+    <div class="f"><label>E-mail</label><input type="email" id="li-email" autocomplete="username" required></div>
+    <div class="f"><label>${T('Heslo')}</label><input type="password" id="li-pass" autocomplete="current-password" required></div>
+    <button type="submit" class="btn-primary" ${loginBusy?'disabled':''}>${loginBusy?T('Přihlašuji…'):T('Přihlásit se')}</button>
+  </form></div>`;
+}
+function logoSvg(){
+  return `<svg viewBox="0 0 300 138" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="YFAI minimo" width="150">
+    <defs><pattern id="ys" patternUnits="userSpaceOnUse" x="0" y="8" width="10" height="9.8">
+      <rect x="0" y="0" width="10" height="5.9" fill="#1f66b5"/></pattern></defs>
+    <text x="150" y="86" text-anchor="middle" fill="url(#ys)" font-family="'Arial Black',Arial,sans-serif" font-weight="900" font-size="108" textLength="244" lengthAdjust="spacingAndGlyphs">YFAI</text>
+    <text x="150" y="128" text-anchor="middle" fill="#111418" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="42" letter-spacing="1" textLength="246" lengthAdjust="spacingAndGlyphs">minimo</text>
+  </svg>`;
+}
+function toast(m,kind){ toastMsg=m; toastKind=kind||''; clearTimeout(toastT); toastT=setTimeout(()=>{ toastMsg=''; render(); },2600); render(); }
+function loginErrMsg(code){
+  const m={'auth/invalid-email':'Neplatný e-mail.','auth/user-not-found':'Účet neexistuje.','auth/wrong-password':'Nesprávné heslo.',
+    'auth/invalid-credential':'Nesprávný e-mail nebo heslo.','auth/too-many-requests':'Příliš mnoho pokusů, zkuste to za chvíli.'};
+  return m[code]||('Přihlášení se nezdařilo ('+code+').');
+}
+
+/* ===== události ===== */
+let typeT=null;
+function bind(){
+  document.getElementById('loginForm')?.addEventListener('submit', async e=>{
+    e.preventDefault();
+    const em=document.getElementById('li-email').value.trim(), pw=document.getElementById('li-pass').value;
+    loginBusy=true; loginErr=''; render();
+    try{ await signInWithEmailAndPassword(auth,em,pw); }catch(err){ loginBusy=false; loginErr=loginErrMsg(err.code); render(); }
+  });
+  const dq=document.getElementById('dq');
+  dq?.addEventListener('input', ()=>{ clearTimeout(typeT); typeT=setTimeout(()=>{ q=dq.value; limit=40; render(); },220); });
+  const drop=app.querySelector('[data-drop]');
+  if(drop){
+    drop.addEventListener('dragover',e=>{ e.preventDefault(); drop.classList.add('over'); });
+    drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
+    drop.addEventListener('drop',e=>{ e.preventDefault(); drop.classList.remove('over'); const f=e.dataTransfer.files[0]; if(f) readImport(f); });
+  }
+}
+async function readImport(f){
+  imp.reading=true; imp.err=''; render();
+  try{ imp.parsed=await parseFile(f); imp.file=f.name; }catch(e){ imp.err=e.message||String(e); }
+  imp.reading=false; render();
+}
+app.addEventListener('submit', e=>{ if(e.target.matches('[data-a="search"]')){ e.preventDefault(); clearTimeout(typeT); q=document.getElementById('dq').value; limit=40; render(); } });
+app.addEventListener('change', e=>{
+  const o=e.target.dataset&&e.target.dataset.o;
+  if(o){ opt[o]=e.target.checked; saveOpt(); render(); return; }
+  if(e.target.matches('[data-a="imp-file"]') && e.target.files[0]) readImport(e.target.files[0]);
+});
+app.addEventListener('click', async e=>{
+  const el=e.target.closest('[data-a]'); if(!el) return;
+  const a=el.dataset.a;
+  if(a==='logout'){ signOut(auth); return; }
+  if(a==='ex'){ q=el.dataset.v; sel=null; limit=40; render(); return; }
+  if(a==='cat'){ const k=el.dataset.k||null; sel=(sel===k)?null:k; limit=40; render(); return; }
+  if(a==='more'){ limit+=40; render(); return; }
+  if(a==='copy'){ try{ await navigator.clipboard.writeText(el.dataset.v); toast('DIČ '+el.dataset.v+' zkopírováno.'); }catch(err){ toast('Kopírování nejde, DIČ: '+el.dataset.v); } return; }
+  if(a==='imp-open' && canWrite()){ imp={}; render(); return; }
+  if(a==='imp-close' || (a==='imp-bg' && e.target===el)){ if(imp&&imp.busy) return; imp=null; render(); return; }
+  if(a==='imp-run'){ runImport(); return; }
+});
+document.addEventListener('keydown', e=>{ if(e.key==='Escape' && imp && !imp.busy){ imp=null; render(); } });
+render();
+</script>
+<script src="header.js"></script>
+</body>
+</html>

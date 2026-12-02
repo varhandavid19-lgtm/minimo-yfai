@@ -76,6 +76,12 @@ service cloud.firestore {
     }
     function canEnergyRead()  { return signedIn() && energieAccess() != 'none'; }
     function canEnergyWrite() { return signedIn() && energieAccess() == 'write'; }
+    // Dodavatelé – kde poptat: přístup z users.modules.dodavatele (none/read/write).
+    // Bez ručního nastavení čte každý přihlášený, nový seznam nahrávají jen správci.
+    // Stejná logika je v index.html, header.js, nastaveni.html a dodavatele.html.
+    function canDodRead()  { return signedIn() && myMod('dodavatele') != 'none'; }
+    function canDodWrite() { return signedIn() && (myMod('dodavatele') == 'write'
+                                || (myMod('dodavatele') == '' && isAdmin())); }
     function isSklad()        { return signedIn() && myRole() == 'skladnik'; }
     function isSchvalovatel() { return signedIn() && myRole() == 'schvalovatel'; }
     function canEdit()        { return isAdmin() || isSklad(); }
@@ -253,6 +259,14 @@ service cloud.firestore {
       allow read:   if canEnergyRead();
       allow create, update: if canEnergyWrite();
       allow delete: if isAdmin();
+    }
+
+    // --- Dodavatelé – kde poptat ---
+    // Supplier list z QAD rozdělený na dokumenty: meta (kdo, kdy, kolik částí) a c0…cN
+    // (řádky jako JSON text). Import přepíše celý seznam najednou.
+    match /dodavatele/{id} {
+      allow read:  if canDodRead();
+      allow write: if canDodWrite();
     }
 
     // Záznam v historii importů jde jen založit, ne měnit ani mazat.

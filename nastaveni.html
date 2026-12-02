@@ -226,6 +226,7 @@ const MODULES_LIST = [
   {key:'shopfloor', label:'Shopfloor walk'},
   {key:'lama',      label:'Úkoly pro LAMA AGENCY'},
   {key:'energie',   label:'Spotřeba energií'},
+  {key:'dodavatele', label:'Dodavatelé – kde poptat'},
   {key:'engineering', label:'Engineering (prostoje a KPI)'},
 ];
 const MODSTATES = [
@@ -235,6 +236,7 @@ const MODSTATES = [
 ];
 const MODSTATE_BY = Object.fromEntries(MODSTATES.map(m=>[m.key,m]));
 const OPRAVY_OWNERS = ['david.varhan@yanfeng.com','varhan@minimo.yfai','varhandavid19@gmail.com'];
+const DOD_ADMINS = [...OPRAVY_OWNERS, 'norkova@minimo.yfai'];
 /* Shopfloor walk: výchozí přístup mají správci podle e-mailu a PE koordinátoři,
    ostatní modul nevidí. Ruční nastavení níž má vždy přednost — jde tedy přidat
    kohokoli dalšího, nebo naopak přístup koordinátorovi odebrat.
@@ -262,6 +264,10 @@ const resolveModule = (mods, level, key, u) => { const p=mods&&mods[key];
   // Spotřeba energií: bez ručního nastavení vidí a zapisují jen správci podle e-mailu.
   // Stejná logika je v index.html, header.js, energie.html a v pravidlech Firestore.
   if(key==='energie') return OPRAVY_OWNERS.includes(String((u&&u.email)||'').trim().toLowerCase()) ? 'write' : 'none';
+  // Dodavatelé – kde poptat: hledat smí každý (Jen číst), nový seznam nahrávají správci
+  // podle e-mailu (i Kristýna Norková) a role admin. Stejná logika je v index.html, header.js,
+  // dodavatele.html a v pravidlech Firestore.
+  if(key==='dodavatele') return (DOD_ADMINS.includes(String((u&&u.email)||'').trim().toLowerCase()) || (u&&u.role)==='admin') ? 'write' : 'read';
   return key==='nastaveni' ? (rankOf(level)>=5?'write':'none') : 'write'; };   // výchozí podle levelu
 const allowedMods = (mods, level) => ['portal',
   resolveModule(mods,level,'nakup')!=='none'?'nakup':null,

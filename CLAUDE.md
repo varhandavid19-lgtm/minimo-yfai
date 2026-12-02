@@ -848,3 +848,30 @@ uvedeného seznamu „nesmí se rozbít“.
   NE → `askText` na nový účet (musí být v `cfg.accounts` a jiný než dosavadní), uloží se `ucet` s reqNo.
   `mgrApply` s `mgr.reqNo` → dialog se seznamem účtů; NE → dialog `kind:"accfix"` (`accFixView`,
   políčko účtu u každého řádku, ověří se v `dlg-yes`), změněné účty se zapíšou s Req no.; Zrušit = nic.
+
+## Modul Dodavatelé – kde poptat (`dodavatele.html`)
+Napíšeš díl nebo materiál („dávkovač lepenky", „těsnění") a modul vypíše schválené dodavatele
+ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), číslem dodavatele a odkazem do ARES.
+- **Kdo tam smí:** hledat každý přihlášený (výchozí „Jen číst"), nahrát nový seznam správci
+  (`ADMINS` — i `norkova@minimo.yfai`, Kristýna je Spare Parts Buyer a seznam posílá) a role `admin`.
+  Ruční `users.modules.dodavatele` má přednost. **Logika je na pěti místech a musí zůstat shodná:**
+  `dodavatele.html` (`dodAccess`), `index.html` (dlaždice přes `resolveModule`), `header.js`
+  (`dodavateleLink`), `nastaveni.html` (`resolveModule` + `DOD_ADMINS` + `MODULES_LIST`)
+  a `firestore.rules` (`canDodRead`/`canDodWrite`).
+- **Import:** tlačítko „⭱ Nahrát nový seznam" → `Supplier list.xlsx` (SheetJS z CDN až při použití).
+  List se pozná podle sloupce „Business Relation Name", bere se jen `Active = yes`. Uloží se surové řádky
+  `[název, město, adresa, PSČ, země, DIČ, číslo dodavatele, Purchase type, Supplier type]`
+  po částech do `dodavatele/c0…` (`CHUNK_BYTES` 650 kB — dokument smí mít max. 1 MiB) jedním
+  `writeBatch`, staré přebytečné části se smažou. Import vždy nahradí celý seznam.
+  Řádky jsou JSON text, protože Firestore nepovoluje pole v poli.
+- **Sortiment v QAD NENÍ** — doplňuje se v kódu: `CATS` (skupiny zboží + slova pro hledání),
+  `MAP` (část názvu bez diakritiky → skupiny + poznámka), `HEUR` (odhad z názvu), `FOREIGN`
+  (vybraní zahraniční distributoři). Počítá se při načtení (`buildBase`), nic z toho se neukládá —
+  oprava sortimentu = úprava `MAP`, bez nového importu. Do výsledků jdou čeští dodavatelé
+  `Supplier Type = 3RD` (sloučení podle DIČ) + `FOREIGN`; ostatní jen do hledání podle názvu.
+- **Hledání** (`search`): slova bez diakritiky, zkrácená na kmen (`stem`), synonyma v `SYN`
+  (lepenka → páska). Body: shoda se skupinou ×10, s poznámkou ×12, s názvem firmy ×15. Služby a úřady
+  (`SVC`) a sérioví dodavatelé (`seri`, DIR) se schovávají, pokud se netrefí název.
+  `NEAR` = města v okolí Plané (značka „v okolí", volitelně řazení nahoru).
+
+- **Záložka v Nákupu** (Robert, 12/2026): modul se zobrazuje jako záložka „🔎 Dodavatelé" v `nakup.html` (`syncDodFrame` — iframe `dodavatele.html?embed=1` v `#dod-host` mimo překreslování, `EMBED` v dodavatele.html skryje záhlaví). Samostatná dlaždice na úvodní stránce ani odkaz v záhlaví se NEPŘIDÁVAJÍ (`index.html`/`header.js` bez změny); stránka `dodavatele.html` zůstává dostupná přímou adresou. Pravidla `firestore.rules` je nutné nasadit do Firebase.

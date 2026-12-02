@@ -57,6 +57,9 @@
   .btn-ok{background:#1f9254;color:#fff}
 
   main{padding:14px 18px 40px}
+  main.dod-main{display:none}
+  .dod-host{padding:12px 18px 20px}
+  .dod-frame{display:block;width:100%;height:calc(100vh - 150px);min-height:520px;border:0;background:transparent}
   .notice{background:var(--blue-bg);border:1px solid #cbdff5;border-radius:var(--radius);padding:9px 12px;margin-bottom:12px;font-size:12px;color:#28456e}
   .notice.warn{background:var(--amber-bg);border-color:#f2dfb8;color:#7a5410}
 
@@ -1007,7 +1010,20 @@ async function createUserAccount(email,password){
 /* ==========================================================
    RENDER
    ========================================================== */
-function render(){
+/* Záložka Dodavatelé (Robert, 12/2026): modul dodavatele.html v iframe mimo překreslování (#dod-host) */
+function syncDodFrame(){
+  let h=document.getElementById('dod-host');
+  const on = !!me && authReady && dataReady && !nakupBlocked() && tab==='dodavatele';
+  if(!on){ if(h) h.style.display='none'; return; }
+  if(!h){
+    h=document.createElement('div'); h.id='dod-host'; h.className='dod-host';
+    h.innerHTML='<iframe class="dod-frame" src="dodavatele.html?embed=1" title="Dodavatelé – kde poptat"></iframe>';
+    document.getElementById('app').after(h);
+  }
+  h.style.display='block';
+}
+function render(){ renderInner(); syncDodFrame(); }
+function renderInner(){
   const app=document.getElementById('app');
   if(!authReady){ app.innerHTML=splash('Připojuji se k Firebase…'); window.i18nApply&&window.i18nApply(app); return; }
   if(fatalErr){ app.innerHTML=splash(fatalErr,true); bind(); window.i18nApply&&window.i18nApply(app); return; }
@@ -1064,13 +1080,14 @@ function shell(){
   ${uh}
   <div class="tabbar">
     <button class="tab ${tab==='pozadavky'?'active':''}" data-a="tab" data-v="pozadavky">Požadavky</button>
+    <button class="tab ${tab==='dodavatele'?'active':''}" data-a="tab" data-v="dodavatele">🔎 Dodavatelé</button>
     ${P().admin?`<button class="tab ${tab==='analytika'?'active':''}" data-a="tab" data-v="analytika">📊 Analytika</button>`:''}
     ${P().admin?`<button class="tab violet ${tab==='admin'?'active':''}" data-a="tab" data-v="admin">⚙ Administrace</button>`:''}
     <div class="spacer">
       <button class="btn-ghost" data-a="export">⭳ Export CSV</button>
     </div>
   </div>
-  <main>${tab==='admin'?adminView():(tab==='analytika'&&P().admin?anaView():listView())}</main>
+  <main${tab==='dodavatele'?' class="dod-main"':''}>${tab==='dodavatele'?'':tab==='admin'?adminView():(tab==='analytika'&&P().admin?anaView():listView())}</main>
   ${editing?modalView():''}
   ${importState?importView():''}
   ${impReq?ireqView():''}`;
