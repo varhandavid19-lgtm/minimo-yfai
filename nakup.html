@@ -632,7 +632,7 @@ let usersList=[];      // users (jen pro admina)
 const weekRange=()=>{ const d=new Date(new Date().toISOString().slice(0,10)+'T00:00:00Z'); const dow=(d.getUTCDay()+6)%7;
   const a=new Date(d); a.setUTCDate(d.getUTCDate()-dow); const b=new Date(a); b.setUTCDate(a.getUTCDate()+6);
   const f=x=>x.toISOString().slice(0,10); return {od:f(a),do:f(b)}; };
-let ana=Object.assign(weekRange(),{st:'doručeno',yr:String(new Date().getFullYear()),basis:'datum',scope:'all'});
+let ana=Object.assign(weekRange(),{st:'doručeno',yr:String(new Date().getFullYear()),basis:'datum',scope:'all',recv:true});
 let tab='pozadavky', authReady=false, dataReady=false, fatalErr='';
 let sort={col:'created',dir:-1};
 const emptyCol=()=>({poradove:'',created:'',sklad:'',popis:'',mnozstvi:'',cena:'',total:'',celkem:'',dodavatel:'',vyrobce:'',objednavka:'',datum:'',zadal:'',schvalil:''});
@@ -1773,23 +1773,32 @@ function anaView(){
 /* Měsíční náklady podle čísel účtů (v EUR). Měsíc se určuje podle zvoleného data požadavku. */
 const ANA_BASIS={datum:'Termín dodání',created:'Vytvoření požadavku',approvedAt:'Schválení',receivedDate:'Přijetí (doručení)'};
 const ANA_SCOPE={all:'Všechny kromě zamítnutých',received:'Jen doručené'};
+/* Kdy byl požadavek označen jako doručeno: nejnovější zápis „→ doručeno“ v historii, jinak datum přijetí. */
+function anaDeliveredOn(r){
+  let d=''; const re=/→\s*doručeno(?![\p{L}])/iu;
+  for(const h of (r.hist||[])){ const p=String(h).split(' · ');
+    if(p.length>=3 && /^\d{4}-\d{2}-\d{2}$/.test(p[0]) && re.test(p.slice(2).join(' · ')) && p[0]>d) d=p[0]; }
+  return d || String(r.receivedDate||'').slice(0,10);
+}
 function anaCosts(){
-  const m=new Map(), tot=Array(12).fill(0); let nReq=0, noDate=0;
+  const m=new Map(), tot=Array(12).fill(0); let nReq=0, noDate=0, nRecv=0;
   for(const r of rows){
     if(r.status==='zamítnuto') continue;
     if(ana.scope==='received' && r.status!=='doručeno') continue;
-    const d=String(r[ana.basis]||'').slice(0,10);
+    let d=String(r[ana.basis]||'').slice(0,10), byRecv=false;
+    if(ana.basis==='datum' && ana.recv && r.status==='doručeno'){   // doručené patří do měsíce, kdy se doručily
+      const dd=anaDeliveredOn(r); if(/^\d{4}-\d{2}-\d{2}$/.test(dd)){ d=dd; byRecv=true; } }
     if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){ noDate++; continue; }
     if(d.slice(0,4)!==ana.yr) continue;
     const mi=Number(d.slice(5,7))-1, v=totalEur(r), k=String(r.ucet||'').trim()||'—';
     if(!m.has(k)) m.set(k,Array(12).fill(0));
-    m.get(k)[mi]+=v; tot[mi]+=v; nReq++;
+    m.get(k)[mi]+=v; tot[mi]+=v; nReq++; if(byRecv) nRecv++;
   }
   const accs=[...m.keys()].sort((a,b)=>a==='—'?1:b==='—'?-1:a.localeCompare(b,'cs',{numeric:true}));
-  return {m,tot,accs,nReq,noDate};
+  return {m,tot,accs,nReq,noDate,nRecv};
 }
 function anaCostView(){
-  const {m,tot,accs,nReq,noDate}=anaCosts();
+  const {m,tot,accs,nReq,noDate,nRecv}=anaCosts();
   const ys=new Set([String(new Date().getFullYear()),ana.yr]);
   rows.forEach(r=>{ const y=String(r.created||'').slice(0,4); if(/^\d{4}$/.test(y)) ys.add(y); });
   const years=[...ys].sort().reverse();
@@ -1801,13 +1810,14 @@ function anaCostView(){
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
       <div class="f"><label>Rok</label><select id="a-yr">${years.map(y=>`<option ${ana.yr===y?'selected':''}>${y}</option>`).join('')}</select></div>
       <div class="f"><label>Měsíc se určuje podle</label><select id="a-basis">${Object.entries(ANA_BASIS).map(([k,l])=>`<option value="${k}" ${ana.basis===k?'selected':''}>${esc(l)}</option>`).join('')}</select></div>
+      ${ana.basis==='datum'?`<label class="check" style="padding-bottom:6px"><input type="checkbox" id="a-recv" ${ana.recv?'checked':''}> doručené počítat do měsíce, kdy byly označeny jako doručeno</label>`:''}
       <div class="f"><label>Počítat</label><select id="a-scope">${Object.entries(ANA_SCOPE).map(([k,l])=>`<option value="${k}" ${ana.scope===k?'selected':''}>${esc(l)}</option>`).join('')}</select></div>
     </div>
     ${nReq?`<div class="tblwrap"><table><thead><tr><th>Účet</th>${MON.map(x=>`<th style="text-align:right">${x}</th>`).join('')}<th style="text-align:right">Celkem</th></tr></thead><tbody>
       ${accs.map(k=>{ const a=m.get(k); return `<tr><td style="white-space:nowrap">${k==='—'?'<span class="muted">bez účtu</span>':`<b>${esc(accLabel(k))}</b>`}</td>${a.map(v=>`<td style="text-align:right">${n(v)}</td>`).join('')}<td style="text-align:right"><b>${n(sum(a))}</b></td></tr>`; }).join('')}
       <tr style="background:#eef3fb"><td><b>Celkem</b></td>${tot.map(v=>`<td style="text-align:right"><b>${n(v)}</b></td>`).join('')}<td style="text-align:right"><b>${n(sum(tot))}</b></td></tr>
     </tbody></table></div>
-    <p class="muted" style="font-size:11.5px;margin:8px 0 0">${nReq} požadavků v roce ${esc(ana.yr)}.${noDate?` Dalších ${noDate} nemá zvolené datum (${esc(ANA_BASIS[ana.basis].toLowerCase())}), proto se do přehledu nedostaly.`:''}</p>`
+    <p class="muted" style="font-size:11.5px;margin:8px 0 0">${nReq} požadavků v roce ${esc(ana.yr)}.${nRecv?` Z toho ${nRecv} doručených je zařazeno podle měsíce doručení.`:''}${noDate?` Dalších ${noDate} nemá zvolené datum (${esc(ANA_BASIS[ana.basis].toLowerCase())}), proto se do přehledu nedostaly.`:''}</p>`
     :`<p class="muted">Pro rok ${esc(ana.yr)} a zvolené nastavení tu nejsou žádné požadavky.${noDate?` (${noDate} požadavků nemá zvolené datum.)`:''}</p>`}
   </div></div>`;
 }
@@ -3140,6 +3150,7 @@ function bind(){
   document.querySelectorAll('input[data-cf]').forEach(el=>{el.oninput=()=>{filters.col[el.dataset.cf]=el.value;const p=el.selectionStart;render();const n=document.querySelector('input[data-cf="'+el.dataset.cf+'"]');if(n){n.focus();try{n.setSelectionRange(p,p);}catch(e){}}};});
   document.querySelectorAll('select[data-cfsel]').forEach(el=>{el.onchange=()=>{filters[el.dataset.cfsel]=el.value;render();};});
   ['od','do'].forEach(k=>{const el=document.getElementById('d-'+k);if(el)el.onchange=()=>{dashRange[k]=el.value;render();};});
+  {const el=document.getElementById('a-recv');if(el)el.onchange=()=>{ana.recv=el.checked;render();};}
   [['a-st','st'],['a-od','od'],['a-do','do'],['a-yr','yr'],['a-basis','basis'],['a-scope','scope']].forEach(([id,k])=>{const el=document.getElementById(id);if(el)el.onchange=()=>{ana[k]=el.value;render();};});
   const m=document.getElementById('f-mine');if(m)m.onchange=()=>{filters.mine=m.checked;render();};
   ['e-cena','e-mnozstvi'].forEach(id=>{const el=document.getElementById(id);if(el){el.oninput=recalc;el.onchange=recalc;}});
