@@ -632,7 +632,7 @@ let usersList=[];      // users (jen pro admina)
 const weekRange=()=>{ const d=new Date(new Date().toISOString().slice(0,10)+'T00:00:00Z'); const dow=(d.getUTCDay()+6)%7;
   const a=new Date(d); a.setUTCDate(d.getUTCDate()-dow); const b=new Date(a); b.setUTCDate(a.getUTCDate()+6);
   const f=x=>x.toISOString().slice(0,10); return {od:f(a),do:f(b)}; };
-let ana=Object.assign(weekRange(),{st:'doručeno',yr:String(new Date().getFullYear()),basis:'created',scope:'all'});
+let ana=Object.assign(weekRange(),{st:'doručeno',yr:String(new Date().getFullYear()),basis:'datum',scope:'all'});
 let tab='pozadavky', authReady=false, dataReady=false, fatalErr='';
 let sort={col:'created',dir:-1};
 const emptyCol=()=>({poradove:'',created:'',sklad:'',popis:'',mnozstvi:'',cena:'',total:'',celkem:'',dodavatel:'',vyrobce:'',objednavka:'',datum:'',zadal:'',schvalil:''});
@@ -1771,7 +1771,7 @@ function anaView(){
   </div></div>${anaCostView()}`;
 }
 /* Měsíční náklady podle čísel účtů (v EUR). Měsíc se určuje podle zvoleného data požadavku. */
-const ANA_BASIS={created:'Vytvoření požadavku',approvedAt:'Schválení',receivedDate:'Přijetí (doručení)'};
+const ANA_BASIS={datum:'Termín dodání',created:'Vytvoření požadavku',approvedAt:'Schválení',receivedDate:'Přijetí (doručení)'};
 const ANA_SCOPE={all:'Všechny kromě zamítnutých',received:'Jen doručené'};
 function anaCosts(){
   const m=new Map(), tot=Array(12).fill(0); let nReq=0, noDate=0;
