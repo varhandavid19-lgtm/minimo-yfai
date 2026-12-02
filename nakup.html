@@ -628,6 +628,11 @@ let me=null;           // {uid,email,name,role,team}
 let cfg=null;          // meta/config
 let rows=[];           // requests (živě z Firestore)
 let usersList=[];      // users (jen pro admina)
+/* Analytika (záložka jen pro ty, kdo smí upravovat): období a sledovaný stav. */
+const weekRange=()=>{ const d=new Date(new Date().toISOString().slice(0,10)+'T00:00:00Z'); const dow=(d.getUTCDay()+6)%7;
+  const a=new Date(d); a.setUTCDate(d.getUTCDate()-dow); const b=new Date(a); b.setUTCDate(a.getUTCDate()+6);
+  const f=x=>x.toISOString().slice(0,10); return {od:f(a),do:f(b)}; };
+let ana=Object.assign(weekRange(),{st:'doručeno'});
 let tab='pozadavky', authReady=false, dataReady=false, fatalErr='';
 let sort={col:'created',dir:-1};
 const emptyCol=()=>({poradove:'',created:'',sklad:'',popis:'',mnozstvi:'',cena:'',total:'',celkem:'',dodavatel:'',vyrobce:'',objednavka:'',datum:'',zadal:'',schvalil:''});
@@ -1059,12 +1064,13 @@ function shell(){
   ${uh}
   <div class="tabbar">
     <button class="tab ${tab==='pozadavky'?'active':''}" data-a="tab" data-v="pozadavky">Požadavky</button>
+    ${P().edit?`<button class="tab ${tab==='analytika'?'active':''}" data-a="tab" data-v="analytika">📊 Analytika</button>`:''}
     ${P().admin?`<button class="tab violet ${tab==='admin'?'active':''}" data-a="tab" data-v="admin">⚙ Administrace</button>`:''}
     <div class="spacer">
       <button class="btn-ghost" data-a="export">⭳ Export CSV</button>
     </div>
   </div>
-  <main>${tab==='admin'?adminView():listView()}</main>
+  <main>${tab==='admin'?adminView():(tab==='analytika'&&P().edit?anaView():listView())}</main>
   ${editing?modalView():''}
   ${importState?importView():''}
   ${impReq?ireqView():''}`;
@@ -1712,6 +1718,58 @@ function renderAttachments(r,isNew,attCan){
 }
 
 /* ---------- administrace ---------- */
+/* ---------- Analytika: změny stavu za období (z historie požadavků) ---------- */
+/* Hledá v `hist` zápisy „RRRR-MM-DD · kdo · … → stav“. Počítá jen to, co se do historie zapsalo. */
+function anaEvents(){
+  const re=v=>new RegExp('→\\s*'+v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}])','iu');
+  const tests=[...new Set([statusLabel(ana.st),ana.st])].map(re);
+  const out=[];
+  for(const r of rows) for(const h of (r.hist||[])){
+    const p=String(h).split(' · '); if(p.length<3) continue;
+    const d=p[0]; if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
+    if(ana.od&&d<ana.od) continue; if(ana.do&&d>ana.do) continue;
+    const txt=p.slice(2).join(' · ');
+    if(tests.some(t=>t.test(txt))) out.push({d,kdo:p[1]||'—',id:r._id,no:r.poradove||r._id,popis:r.popis||'',txt});
+  }
+  return out.sort((a,b)=>b.d.localeCompare(a.d)||String(a.no).localeCompare(String(b.no),'cs',{numeric:true}));
+}
+function anaView(){
+  const ev=anaEvents(), lab=statusLabel(ana.st);
+  const reqs=new Set(ev.map(e=>e.id));
+  const byWho=new Map(), byDay=new Map();
+  ev.forEach(e=>{
+    if(!byWho.has(e.kdo)) byWho.set(e.kdo,new Set()); byWho.get(e.kdo).add(e.id);
+    if(!byDay.has(e.d)) byDay.set(e.d,new Set()); byDay.get(e.d).add(e.id);
+  });
+  const who=[...byWho.entries()].map(([k,v])=>[k,v.size]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'cs'));
+  const days=[...byDay.entries()].map(([k,v])=>[k,v.size]).sort((a,b)=>b[0].localeCompare(a[0]));
+  const LIM=300;
+  return `
+  <div class="notice">📊 <b>Změny stavu za období.</b> Počítá se podle záznamů v historii požadavků (kdo a kdy stav přepnul). Změny, které se do historie nezapsaly, tady nejsou.</div>
+  <div class="panel"><h2>Sledovaný stav a období</h2><div class="body">
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+      <div class="f"><label>Přepnuto do stavu</label><select id="a-st">${STATUSES.map(s=>`<option value="${esc(s.k)}" ${ana.st===s.k?'selected':''}>${esc(s.label||s.k)}</option>`).join('')}</select></div>
+      <div class="f"><label>Od</label><input type="date" id="a-od" value="${esc(ana.od)}"></div>
+      <div class="f"><label>Do</label><input type="date" id="a-do" value="${esc(ana.do)}"></div>
+      <button class="btn-ghost" data-a="ana-week">Tento týden</button>
+      <button class="btn-ghost" data-a="ana-month">Tento měsíc</button>
+    </div>
+  </div></div>
+  <div class="panel"><h2>Výsledek — „${esc(lab)}", ${esc(dateCz(ana.od))} – ${esc(dateCz(ana.do))}</h2><div class="body">
+    <p style="font-size:15px;margin:0 0 10px"><b>${reqs.size}</b> ${reqs.size===1?'požadavek přepnut':(reqs.size>=2&&reqs.size<=4?'požadavky přepnuty':'požadavků přepnuto')} do stavu „${esc(lab)}"${ev.length!==reqs.size?` <span class="muted">(${ev.length} záznamů v historii — některý požadavek se přepnul víckrát)</span>`:''}</p>
+    ${ev.length?`
+    <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start">
+      <div><h3 style="margin:0 0 6px;font-size:13px">Kdo je přepnul</h3>
+        <table><thead><tr><th>Kdo</th><th>Požadavků</th></tr></thead><tbody>${who.map(([k,n])=>`<tr><td>${esc(k)}</td><td><b>${n}</b></td></tr>`).join('')}</tbody></table></div>
+      <div><h3 style="margin:0 0 6px;font-size:13px">Po dnech</h3>
+        <table><thead><tr><th>Den</th><th>Požadavků</th></tr></thead><tbody>${days.map(([k,n])=>`<tr><td>${esc(dateCz(k))}</td><td><b>${n}</b></td></tr>`).join('')}</tbody></table></div>
+    </div>
+    <h3 style="margin:16px 0 6px;font-size:13px">Jednotlivé záznamy${ev.length>LIM?` <span class="muted">(prvních ${LIM} z ${ev.length})</span>`:''}</h3>
+    <div class="tblwrap"><table><thead><tr><th>Datum</th><th>Kdo</th><th>Požadavek</th><th>Popis</th><th>Záznam v historii</th></tr></thead><tbody>
+      ${ev.slice(0,LIM).map(e=>`<tr><td>${esc(dateCz(e.d))}</td><td>${esc(e.kdo)}</td><td><b>${esc(e.no)}</b></td><td style="white-space:normal;max-width:320px">${esc(String(e.popis).slice(0,90))}</td><td style="white-space:normal">${esc(e.txt)}</td></tr>`).join('')}
+    </tbody></table></div>`:'<p class="muted">V tomhle období žádný požadavek do tohoto stavu přepnutý nebyl.</p>'}
+  </div></div>`;
+}
 function adminView(){
   return `
   <div class="notice">Nastavení i uživatelé jsou uložení ve Firebase a platí pro celý tým.</div>
@@ -3041,6 +3099,7 @@ function bind(){
   document.querySelectorAll('input[data-cf]').forEach(el=>{el.oninput=()=>{filters.col[el.dataset.cf]=el.value;const p=el.selectionStart;render();const n=document.querySelector('input[data-cf="'+el.dataset.cf+'"]');if(n){n.focus();try{n.setSelectionRange(p,p);}catch(e){}}};});
   document.querySelectorAll('select[data-cfsel]').forEach(el=>{el.onchange=()=>{filters[el.dataset.cfsel]=el.value;render();};});
   ['od','do'].forEach(k=>{const el=document.getElementById('d-'+k);if(el)el.onchange=()=>{dashRange[k]=el.value;render();};});
+  [['a-st','st'],['a-od','od'],['a-do','do']].forEach(([id,k])=>{const el=document.getElementById(id);if(el)el.onchange=()=>{ana[k]=el.value;render();};});
   const m=document.getElementById('f-mine');if(m)m.onchange=()=>{filters.mine=m.checked;render();};
   ['e-cena','e-mnozstvi'].forEach(id=>{const el=document.getElementById(id);if(el){el.oninput=recalc;el.onchange=recalc;}});
   const mena=document.getElementById('e-mena');if(mena)mena.onchange=()=>{collect();render();};  // změna měny překreslí (přepočet EUR)
@@ -3132,6 +3191,8 @@ async function act(a,v,el,ev){
     }
     case 'logout': await signOut(auth); return;
     case 'tab': tab=v; break;
+    case 'ana-week': Object.assign(ana,weekRange()); break;
+    case 'ana-month': { const t=today(); ana.od=t.slice(0,8)+'01'; const d=new Date(Date.UTC(+t.slice(0,4),+t.slice(5,7),0)); ana.do=d.toISOString().slice(0,10); break; }
     case 'sort': sort=(sort.col===v)?{col:v,dir:-sort.dir}:{col:v,dir:1}; break;
     case 'clear-filters': filters={q:'',grp:'',status:'',priorita:'',ucet:'',usek:'',typ:'',od:'',do:'',mine:false,reqNo:'',rfqNo:'',orderNo:'',col:emptyCol()}; break;
     case 'toggle-cols': colPanel=!colPanel; break;
