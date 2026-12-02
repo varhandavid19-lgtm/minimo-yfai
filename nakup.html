@@ -628,7 +628,7 @@ let me=null;           // {uid,email,name,role,team}
 let cfg=null;          // meta/config
 let rows=[];           // requests (živě z Firestore)
 let usersList=[];      // users (jen pro admina)
-/* Analytika (záložka jen pro ty, kdo smí upravovat): období a sledovaný stav. */
+/* Analytika (záložka jen pro administrátory): období a sledovaný stav. */
 const weekRange=()=>{ const d=new Date(new Date().toISOString().slice(0,10)+'T00:00:00Z'); const dow=(d.getUTCDay()+6)%7;
   const a=new Date(d); a.setUTCDate(d.getUTCDate()-dow); const b=new Date(a); b.setUTCDate(a.getUTCDate()+6);
   const f=x=>x.toISOString().slice(0,10); return {od:f(a),do:f(b)}; };
@@ -1064,13 +1064,13 @@ function shell(){
   ${uh}
   <div class="tabbar">
     <button class="tab ${tab==='pozadavky'?'active':''}" data-a="tab" data-v="pozadavky">Požadavky</button>
-    ${P().edit?`<button class="tab ${tab==='analytika'?'active':''}" data-a="tab" data-v="analytika">📊 Analytika</button>`:''}
+    ${P().admin?`<button class="tab ${tab==='analytika'?'active':''}" data-a="tab" data-v="analytika">📊 Analytika</button>`:''}
     ${P().admin?`<button class="tab violet ${tab==='admin'?'active':''}" data-a="tab" data-v="admin">⚙ Administrace</button>`:''}
     <div class="spacer">
       <button class="btn-ghost" data-a="export">⭳ Export CSV</button>
     </div>
   </div>
-  <main>${tab==='admin'?adminView():(tab==='analytika'&&P().edit?anaView():listView())}</main>
+  <main>${tab==='admin'?adminView():(tab==='analytika'&&P().admin?anaView():listView())}</main>
   ${editing?modalView():''}
   ${importState?importView():''}
   ${impReq?ireqView():''}`;
