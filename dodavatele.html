@@ -53,6 +53,8 @@
   .opts label.onlymail{margin-left:auto;border:2px solid #1b4b8f;border-radius:9px;padding:4px 14px;background:#f5f9ff;font-weight:700;color:#0f2f5f}
   .opts label.onlymail.on{background:#1b4b8f;color:#fff}
   .opts label.onlymail.on input{accent-color:#1f7a46}
+  .opts label.onlymail .cnt{min-width:26px;padding:1px 8px;border-radius:999px;background:#1b4b8f;color:#fff;font-size:12.5px;text-align:center}
+  .opts label.onlymail.on .cnt{background:#fff;color:#0f2f5f}
 
   .status{font-size:14px;color:var(--muted);margin:16px 2px 10px}
   .status b{color:var(--text)}
@@ -1100,6 +1102,8 @@ function search(s){
   return {out,catScore};
 }
 const hasMail = x => mailOf(x.codes) ? 1 : 0;                  // s kontaktem z minima nabízet jako první
+// počet firem s kontaktem (hlavní seznam + zbytek celosvětového) — číslo u filtru
+const mailCount = () => base.main.filter(hasMail).length + base.other.filter(r=>mailOf([r[6]])).length;
 const byScore = (a,b) => hasMail(b.x)-hasMail(a.x) || b.sc-a.sc || (b.x.co==='CZ')-(a.x.co==='CZ') || a.x.n.localeCompare(b.x.n,'cs');
 
 /* ===== načtení z Firestore =====
@@ -1233,7 +1237,7 @@ function mainView(){
         <label><input type="checkbox" data-o="foreign" ${opt.foreign?'checked':''}>${T('Zahrnout vybrané zahraniční distributory')}</label>
         <label><input type="checkbox" data-o="svc" ${opt.svc?'checked':''}>${T('Zobrazit i služby a úřady')}</label>
         <label><input type="checkbox" data-o="all" ${opt.all?'checked':''}>${T('Hledat název i v celosvětovém seznamu')}</label>
-        <label class="onlymail${opt.mail?' on':''}"><input type="checkbox" data-o="mail" ${opt.mail?'checked':''}>📨 ${T('Pouze firmy s kontaktem')}</label>
+        <label class="onlymail${opt.mail?' on':''}"><input type="checkbox" data-o="mail" ${opt.mail?'checked':''}>📨 ${T('Pouze firmy s kontaktem')}<span class="cnt" title="Počet firem s kontaktním e-mailem">${numCz(mailCount())}</span></label>
       </div></div>
     ${resultsView()}
     ${footView()}`;
