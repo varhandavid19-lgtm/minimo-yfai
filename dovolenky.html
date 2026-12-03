@@ -228,6 +228,11 @@
   .empq{display:inline-flex}.empq input{font:inherit;font-size:13px;padding:7px 10px;border:1px solid #d5dce8;border-radius:8px;width:170px;background:#fff}
   .empq input:focus{outline:2px solid #2a5ea3;outline-offset:-1px}
   .cal td.d.split{position:relative}
+  /* Hotline: úhlopříčka, nahoře od, dole do */
+  .cal td.d.hot{position:relative}
+  .cal td.d .hl-od,.cal td.d .hl-do{position:absolute;font-size:9px;font-weight:800;line-height:1;color:#0f172a;pointer-events:none;letter-spacing:-.3px}
+  .cal td.d .hl-od{left:1px;top:2px}.cal td.d .hl-do{right:1px;bottom:2px}
+  .hl-in{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:12.5px}.hl-in input{font:inherit;padding:5px 7px;border:1px solid #d5dce8;border-radius:8px}
   .cal td.d .lab-l{left:3px;top:3px}.cal td.d .lab-r{right:3px;bottom:3px}
   /* směna naplánovaná pod nepřítomností: jemná modrá linka dole */
   .cal td.hasshift{box-shadow:inset 0 -3px 0 rgba(37,99,168,.4)}
@@ -622,6 +627,7 @@ let dlg=null;              // {personName, dateStr, items:[...]} – náhled dne
 let sel=null;
 let rowOrder=[];           // id lidí v pořadí, jak jsou v kalendáři (nastaví calendarView)
 let selNote='';            // poznámka k nepřítomnosti z lišty výběru
+let hotOd='', hotDo='';     // časy hotline z lišty výběru (Maintenance)
 let selPlan='';            // rytmus vybraný v liště výběru
 let selNoteKey='', selNoteFor=null;   // pro který výběr (a rozsah) je selNote předvyplněná
 let activeRow=null;        // zvýrazněný řádek kalendáře (klik do řádku), jako v Nastavení
@@ -853,7 +859,7 @@ function subscribe(){
   // ležet staré záznamy z původní aplikace Dovolenky — ty nemají ext:true a ignorují se.
   unsubExt = onSnapshot(collection(db,'people'),
     s=>{ extPeople=s.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.ext===true)
-           .map(x=>({id:x.id, name:x.name||'', email:'', positions:x.pos?[x.pos]:[], ext:true, notes:x.notes||{}, halfOt:x.halfOt||{}}));
+           .map(x=>({id:x.id, name:x.name||'', email:'', positions:x.pos?[x.pos]:[], ext:true, notes:x.notes||{}, halfOt:x.halfOt||{}, hotline:x.hotline||{}}));
          mergePeople(); render(); },
     e=>subErr('jména',e));
   unsubAbs = onSnapshot(collection(db,'absences'),
@@ -1015,6 +1021,26 @@ async function applyHalfOt(){
   }catch(e){ toast('Nepodařilo se uložit: '+e.message,'err'); }
   busySel=false; render();
 }
+/* 📞 Hotline (Robert, 12/2026): pohotovost mimo pracovní dobu, jen Maintenance. Ukládá se ke jménu
+   jako people.hotline {'RRRR-MM-DD':{od:'HH:MM', do:'HH:MM'}} — nezávisle na směně i nepřítomnosti. */
+const HOTLINE_FILL = '#5eead4';
+const hotShort = t => String(t||'').replace(/^0/,'').replace(/:00$/,'');   // 06:00 → 6, 14:30 → 14:30
+const selHasHotline = () => [...selMap()].some(([pid,days])=>{ const p=personById(pid); return p && [...days].some(ds=>(p.hotline||{})[ds]); });
+async function applyHotline(remove){
+  if(section!=='maintenance') return;
+  const m=selMap(); if(!m.size) return;
+  if(!remove && !(hotOd && hotDo)){ toast('U hotline vyplň od kolika i do kolika.','err'); return; }
+  busySel=true; render();
+  try{
+    for(const [pid,days] of m){
+      if(!canEditPerson(pid)) continue;
+      const upd={}; [...days].forEach(ds=>{ upd['hotline.'+ds] = remove ? deleteField() : {od:hotOd, do:hotDo}; });
+      await updateDoc(doc(db,'people',pid), upd);
+    }
+    toast(remove ? 'Hotline zrušena.' : `Hotline ${hotOd} – ${hotDo} zapsána.`,'ok'); sel=null; selNote='';
+  }catch(e){ toast('Nepodařilo se uložit: '+e.message,'err'); }
+  busySel=false; render();
+}
 /* Vymaže z vybraných dnů nepřítomnosti i ručně naplánované směny.
    Směny z rotace se počítají z rytmu — ty zůstanou, dokud se rytmus neukončí. */
 /* Poznámka ke dni — nezávislá na směně i nepřítomnosti. Ukládá se do jména
@@ -1043,7 +1069,7 @@ async function clearSelection(){
     for(const r of ok){
       await clearRange('absences', r.p, r.from, r.to);
       await clearRange('shifts', r.p, r.from, r.to);
-      const hu={}; eachDay(r.from, r.to, ds=>{ if((r.p.halfOt||{})[ds]) hu['halfOt.'+ds]=deleteField(); });   // i ½ směny navíc
+      const hu={}; eachDay(r.from, r.to, ds=>{ if((r.p.halfOt||{})[ds]) hu['halfOt.'+ds]=deleteField(); if((r.p.hotline||{})[ds]) hu['hotline.'+ds]=deleteField(); });   // i ½ směny navíc
       if(Object.keys(hu).length) await updateDoc(doc(db,'people',r.p.id), hu);
       // dny, kdy má člověk směnu z rytmu → značka „zrušená směna z rytmu" (po souvislých úsecích)
       let st=null, prev=null; const pieces=[];
@@ -1744,6 +1770,11 @@ function selBarView(){
     ${sh.length?`<div class="sb-row"><span class="sb-lbl">Směna</span>
       ${sh.map(s=>btn(`data-shift="${s.k}"`, s.fill, s.noLabel?T(s.name):(s.k+' · '+T(s.name)), T(s.name)+(s.hours?' ('+T(s.hours)+')':''))).join('')}
       ${section==='engineering'?btn('data-halfot="1"', '#fecaca', '½ směny navíc', '½ směny navíc — vždy se počítá jako přesčas (polovina směny daného dne, bez směny 4 h). Znovu kliknutím na stejné dny se zruší.'):''}</div>`:''}
+    ${section==='maintenance'?`<div class="sb-row"><span class="sb-lbl">Hotline</span>
+      <label class="hl-in">od <input type="time" id="hl-od" value="${esc(hotOd)}"></label>
+      <label class="hl-in">do <input type="time" id="hl-do" value="${esc(hotDo)}"></label>
+      <button class="sb-btn" id="hl-set" ${busySel?'disabled':''} title="Zapíše hotline mimo pracovní dobu do označených dnů (i víkendy a svátky)"><span class="sw" style="background:${HOTLINE_FILL}"></span> 📞 Zapsat hotline</button>
+      ${selHasHotline()?`<button class="sb-btn" id="hl-del" ${busySel?'disabled':''}>Zrušit hotline</button>`:''}</div>`:''}
     ${onePerson ? rotRowView(p, from) : ''}
     <div class="sb-row"><span class="sb-lbl"></span>
       <button class="sb-btn sb-clear" id="sb-clear" ${busySel?'disabled':''}>🗑 Vymazat vybrané dny</button>
@@ -1755,6 +1786,7 @@ function selBarView(){
 function legendView(){
   const items = typesFor(section).map(t=>`<span class="item"><span class="sw" style="background:${t.fill}"></span>${esc(t.k)}</span>`).join('')
     + `<span class="item"><span class="sw" style="background:${HOLIDAY_FILL}"></span>Svátek (státní)</span>`
+    + (section==='maintenance' ? `<span class="item"><span class="sw" style="background:linear-gradient(to bottom right, #fff calc(50% - 1px), #475569 50%, ${HOTLINE_FILL} calc(50% + 1px))"></span>Hotline (od / do)</span>` : '')
     + `<span class="item"><span class="sw" style="background:#eef1f5"></span>Víkend</span>`;
   const shItems = SHIFTS.map(s=>`<span class="item"><span class="sw" style="background:${s.fill}"></span>${s.noLabel?esc(T(s.name)):(esc(s.k)+' · '+esc(T(s.name)))}${s.hours?(' ('+esc(T(s.hours))+')'):''}</span>`).join('');
   return `<div class="legend"><span class="lg-h">Nepřítomnost:</span>${items}</div>
@@ -1944,6 +1976,15 @@ function calendarView(){
         inner='<span class="lab lab-sv">SV</span>';
       }
       if(halfOt && !inner.includes('otmark')) inner=otMark+inner;   // ½P i na dni bez směny / svátku
+      // 📞 Hotline (jen Maintenance): úhlopříčně — nahoře od kolika, dole do kolika
+      const hl = section==='maintenance' ? (p.hotline||{})[dd.ds] : null;
+      if(hl){
+        const base = a ? (TYPE_BY[a.type]||{}).fill : s ? (SHIFT_BY[s.code]||{}).fill : dd.holiday ? HOLIDAY_FILL : 'transparent';
+        cls+=' hot';
+        style=`background:linear-gradient(to bottom right, ${base||'transparent'} calc(50% - 1px), #475569 50%, ${HOTLINE_FILL} calc(50% + 1px))`;
+        inner=`${otMark}<span class="hl-od">${esc(hotShort(hl.od))}</span><span class="hl-do">${esc(hotShort(hl.do))}</span>`;
+        tt+=` • 📞 Hotline ${hl.od} – ${hl.do}`;
+      }
       const dn=(p.notes||{})[dd.ds];
       if(dn){ cls+=' hasnote'; tt+=` • 📝 ${dn}`; }
       if(selM.has(p.id) && selM.get(p.id).includes(dd.ds)) cls+=' sel';
@@ -2162,6 +2203,10 @@ function wireApp(){
     applyAbsence(b.getAttribute('data-abs'), b.hasAttribute('data-half'))));
   document.querySelectorAll('[data-shift]').forEach(b=>b.addEventListener('click',()=>applyShift(b.getAttribute('data-shift'))));
   document.querySelectorAll('[data-halfot]').forEach(b=>b.addEventListener('click',applyHalfOt));
+  document.getElementById('hl-od')?.addEventListener('input',e=>{hotOd=e.target.value;});
+  document.getElementById('hl-do')?.addEventListener('input',e=>{hotDo=e.target.value;});
+  document.getElementById('hl-set')?.addEventListener('click',()=>applyHotline(false));
+  document.getElementById('hl-del')?.addEventListener('click',()=>applyHotline(true));
   document.getElementById('sb-restore')?.addEventListener('click',restoreRhythm);
   document.getElementById('sb-clear')?.addEventListener('click',()=>{
     const rs=selRuns(), np=new Set(rs.map(r=>r.pid)).size;
