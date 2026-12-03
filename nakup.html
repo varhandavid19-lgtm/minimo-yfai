@@ -1011,6 +1011,8 @@ async function createUserAccount(email,password){
    RENDER
    ========================================================== */
 /* Záložka Dodavatelé (Robert, 12/2026): modul dodavatele.html v iframe mimo překreslování (#dod-host) */
+// e-maily dodavatelů pro záložku Dodavatelé (dodavatele.html je čte z této stránky)
+window.minimoSupRows = ()=>rows.map(r=>({supplierNo:r.supplierNo, supplierEmail:r.supplierEmail, supplierEmailAt:r.supplierEmailAt}));
 function syncDodFrame(){
   let h=document.getElementById('dod-host');
   const on = !!me && authReady && dataReady && !nakupBlocked() && tab==='dodavatele';

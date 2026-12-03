@@ -22,6 +22,9 @@
   .btn-ghost{background:#fff;border:1px solid var(--line);color:#41506b}
   main{padding:18px 20px 48px;max-width:1180px;margin:0 auto}
   html.embed main{padding:0 0 24px;max-width:none}
+  .mail{font-size:13.5px;margin-top:3px;color:var(--navy-1);word-break:break-all}
+  a.rfq{display:inline-block;background:var(--navy-2);color:#fff!important;font-weight:700;font-size:13px;padding:8px 13px;border-radius:8px;text-decoration:none;white-space:nowrap}
+  a.rfq:hover{filter:brightness(1.12)}
   @media(max-width:700px){main{padding:12px}}
 
   .notice{background:#eef4fc;border:1px solid #cfe0f5;color:#274a74;border-radius:10px;padding:11px 14px;font-size:13.5px;line-height:1.5;margin:0 0 14px}
@@ -117,7 +120,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut }
   from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-import { getFirestore, doc, getDoc, writeBatch, serverTimestamp }
+import { getFirestore, doc, getDoc, writeBatch, serverTimestamp, collection, getDocs }
   from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 /* Společný Firebase projekt celého portálu. Veřejné frontendové klíče —
@@ -1163,11 +1166,13 @@ onAuthStateChanged(auth, async user=>{
       role:(d&&d.role)||'zadavatel', modules:(d&&d.modules)||{}, positions:(d&&d.positions)||[]};
   if(!canEnter()){ location.replace('index.html?noaccess=dodavatele'); return; }
   loadData();
+  loadMails();
 });
 
 /* ===== vykreslení ===== */
 const app=document.getElementById('app');
 function render(){
+  if(parentRows()) supMail=mailMap(parentRows());   // v záložce Nákupu vždy čerstvé e-maily
   const ae=document.activeElement, focusQ=ae&&ae.id==='dq', caret=focusQ?ae.selectionStart:null;
   if(!authReady){ app.innerHTML=splash(T('Připojuji se k Firebase…')); }
   else if(!me){ app.innerHTML=loginView(); }
@@ -1232,7 +1237,7 @@ function resultsView(){
   if(opt.all && s){
     const fq=fold(s), o=[]; for(let i=0;i<base.other.length && o.length<60;i++) if(base.otherF[i].includes(fq)) o.push(base.other[i]);
     h+=`<div class="other"><h3>Celosvětový seznam — shoda v názvu (${o.length}${o.length===60?'+':''})</h3>${o.length
-      ? o.map(r=>`<div class="orow"><span><b>${esc(r[0])}</b><br><span class="muted">${esc([r[1],r[4]].filter(Boolean).join(', '))} · č. dodavatele ${esc(r[6])}</span></span><span class="dic">${esc(r[5]||'—')}</span></div>`).join('')
+      ? o.map(r=>`<div class="orow"><span><b>${esc(r[0])}</b><br><span class="muted">${esc([r[1],r[4]].filter(Boolean).join(', '))} · č. dodavatele ${esc(r[6])}</span>${mailOf([r[6]])?`<br><span class="mail">✉ <b>${esc(mailOf([r[6]]))}</b></span> ${rfqBtn(mailOf([r[6]]), r[4]==='CZ')}`:''}</span><span class="dic">${esc(r[5]||'—')}</span></div>`).join('')
       : '<div class="orow muted">Žádná firma s tímto názvem.</div>'}</div>`;
   }
   return h;
@@ -1246,6 +1251,37 @@ function catsView(cs){
     ks.map(k=>`<button type="button" class="cat${sel===k?' on':''}" data-a="cat" data-k="${k}">${esc(CATS[k][0])}<small>${cnt(k)}</small></button>`).join('')}${
     sel?'<button type="button" class="cat" data-a="cat" data-k="">× Zrušit skupinu</button>':''}</div>`;
 }
+/* ===== Kontaktní e-maily z minima (Robert, 12/2026) =====
+   Bere se „E-mail pro zasílání PL" z nákupních požadavků, páruje se JEN podle čísla dodavatele,
+   platí nejnovější. Jako záložka Nákupu je čteme přímo z rodičovské stránky, jinak z databáze. */
+let supMail={};
+const supNo = n => String(n||'').replace(/\D/g,'');
+function mailMap(list){
+  const m={};
+  list.filter(r=>String(r.supplierEmail||'').trim() && supNo(r.supplierNo))
+    .sort((a,b)=>String(b.supplierEmailAt||'').localeCompare(String(a.supplierEmailAt||'')))
+    .forEach(r=>{ const n=supNo(r.supplierNo); if(!m[n]) m[n]=String(r.supplierEmail).trim(); });
+  return m;
+}
+function parentRows(){ try{ return window.parent!==window && window.parent.minimoSupRows ? window.parent.minimoSupRows() : null; }catch(e){ return null; } }
+async function loadMails(){
+  if(parentRows()){ supMail=mailMap(parentRows()); render(); return; }
+  try{ const s=await getDocs(collection(db,'requests')); supMail=mailMap(s.docs.map(d=>d.data())); render(); }
+  catch(e){ console.warn('E-maily dodavatelů se nenačetly:', e.message); }
+}
+const mailOf = codes => { for(const c of codes){ const m=supMail[supNo(c)]; if(m) return m; } return ''; };
+const mailAddrs = m => m.split(/[;,\s]+/).filter(Boolean).join(',');
+/* Odkaz, který otevře poštu uživatele s předvyplněnou poptávkou. */
+function rfqHref(mail, cz){
+  const who=(me&&me.name)||'';
+  const subject = cz ? 'Poptávka' : 'Request for quotation';
+  const body = cz
+    ? `Dobrý den,\r\n\r\nprosím o cenovou nabídku na:\r\n- ${q.trim()}\r\n\r\nDěkuji\r\n\r\n${who}`
+    : `Dear Sir or Madam,\r\n\r\nPlease send us a quotation for:\r\n- \r\n\r\nThank you.\r\n\r\n${who}`;
+  return `mailto:${encodeURI(mailAddrs(mail))}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+const rfqBtn = (mail, cz) => `<a class="rfq" href="${esc(rfqHref(mail,cz))}" title="Otevře e-mail s poptávkou pro ${esc(mail)}">📨 Zadat poptávku</a>`;
+
 function card(r){
   const x=r.x, ico=(x.co==='CZ' && /^CZ\d{8}$/.test(x.d)) ? x.d.slice(2) : '';
   const b=[];
@@ -1257,9 +1293,11 @@ function card(r){
   return `<article class="card"><div>
       <div class="nm">${esc(x.n)}</div>
       <div class="meta">${esc([x.a,x.z,x.c].filter(Boolean).join(', '))} · č. dodavatele ${esc(x.codes.join(', '))}</div>
+      ${mailOf(x.codes)?`<div class="mail">✉ <b>${esc(mailOf(x.codes))}</b></div>`:''}
       ${x.note?`<div class="nt">${esc(x.note)}</div>`:''}
       <div class="tags">${x.cat.map(c=>`<span class="tag${r.hits.includes(c)?' hit':''}">${esc(CATS[c][0])}</span>`).join('')}${b.join('')}</div></div>
     <div class="side"><span class="dic">DIČ <b>${esc(x.d||'—')}</b></span>
+      ${mailOf(x.codes)?rfqBtn(mailOf(x.codes), x.co==='CZ'):''}
       ${x.d?`<button type="button" data-a="copy" data-v="${esc(x.d)}">${T('Kopírovat DIČ')}</button>`:''}
       ${ico?`<a href="https://ares.gov.cz/ekonomicke-subjekty?ico=${ico}" target="_blank" rel="noopener">ARES</a>`:''}
       <a href="https://www.google.com/search?q=${encodeURIComponent(x.n+' '+x.c)}" target="_blank" rel="noopener">${T('Web firmy')}</a></div></article>`;
