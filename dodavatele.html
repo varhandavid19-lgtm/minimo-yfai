@@ -1078,7 +1078,8 @@ function search(s){
   out.sort(byScore);
   return {out,catScore};
 }
-const byScore = (a,b) => b.sc-a.sc || (b.x.co==='CZ')-(a.x.co==='CZ') || a.x.n.localeCompare(b.x.n,'cs');
+const hasMail = x => mailOf(x.codes) ? 1 : 0;                  // s kontaktem z minima nabízet jako první
+const byScore = (a,b) => hasMail(b.x)-hasMail(a.x) || b.sc-a.sc || (b.x.co==='CZ')-(a.x.co==='CZ') || a.x.n.localeCompare(b.x.n,'cs');
 
 /* ===== načtení z Firestore =====
    dodavatele/meta = {chunks, rows, fileName, importedAt, importedBy}
@@ -1235,7 +1236,8 @@ function resultsView(){
     if(out.length>limit) h+=`<button class="more" data-a="more">Zobrazit dalších ${Math.min(40,out.length-limit)} z ${out.length-limit}</button>`;
   } else h+=`<div class="empty">Zkus obecnější slovo (např. „páska“ místo „páska 50 mm“), nebo vyber skupinu výše. Firmu najdeš i podle názvu — zaškrtni „Hledat název i v celosvětovém seznamu“.</div>`;
   if(opt.all && s){
-    const fq=fold(s), o=[]; for(let i=0;i<base.other.length && o.length<60;i++) if(base.otherF[i].includes(fq)) o.push(base.other[i]);
+    const fq=fold(s), all=[]; for(let i=0;i<base.other.length;i++) if(base.otherF[i].includes(fq)) all.push(base.other[i]);
+    const o=all.sort((a,b)=>(mailOf([b[6]])?1:0)-(mailOf([a[6]])?1:0)).slice(0,60);   // s kontaktem nahoru
     h+=`<div class="other"><h3>Celosvětový seznam — shoda v názvu (${o.length}${o.length===60?'+':''})</h3>${o.length
       ? o.map(r=>`<div class="orow"><span><b>${esc(r[0])}</b><br><span class="muted">${esc([r[1],r[4]].filter(Boolean).join(', '))} · č. dodavatele ${esc(r[6])}</span>${mailOf([r[6]])?`<br><span class="mail">✉ <b>${esc(mailOf([r[6]]))}</b></span> ${rfqBtn(mailOf([r[6]]), r[4]==='CZ')}`:''}</span><span class="dic">${esc(r[5]||'—')}</span></div>`).join('')
       : '<div class="orow muted">Žádná firma s tímto názvem.</div>'}</div>`;
