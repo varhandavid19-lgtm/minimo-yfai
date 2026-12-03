@@ -953,6 +953,10 @@ async function applyAbsence(type, half, bypass){
   runs.forEach(r=>{ r.days = half ? 0.5 : plannableDays(r.p, r.from, r.to); });
   const ok=runs.filter(r=>r.days>0);
   if(!ok.length){ toast('Ve vybraných dnech nejsou žádné plánovatelné dny (víkend / svátek).','err'); return; }
+  if(type===TRIP_TYPE){
+    const bad=ok.map(r=>nightBeforeTrip(r.p, r.from, r.to)).filter(Boolean);
+    if(bad.length){ showTripWarning(bad, 'Služební cesta nebyla uložena.'); return; }
+  }
   if(!bypass && type==='Dovolená'){
     const list=[].concat(...ok.map(r=>findCollisions(r.p, r.from, r.to)));
     if(list.length){ collision={list, from:ok.map(r=>r.from).sort()[0], to:ok.map(r=>r.to).sort().pop(),
@@ -976,6 +980,10 @@ async function applyShift(code){
   const ok=selRuns().map(r=>Object.assign(r,{p:personById(r.pid)}))
     .filter(r=>r.p && canEditPerson(r.pid) && plannableDays(r.p, r.from, r.to)>0);
   if(!ok.length){ toast('Ve vybraných dnech nejsou žádné plánovatelné dny (víkend / svátek).','err'); return; }
+  if(NIGHT_CODES.includes(code)){
+    const bad=ok.map(r=>{ const w=tripAfterNight(r.p, r.from, r.to); return w && Object.assign(w,{code}); }).filter(Boolean);
+    if(bad.length){ showTripWarning(bad, 'Noční směna nebyla uložena.'); return; }
+  }
   busySel=true; render();
   try{
     for(const r of ok){
@@ -1057,6 +1065,12 @@ async function clearSelection(){
 async function restoreRhythm(){
   const ok=selRuns().map(r=>Object.assign(r,{p:personById(r.pid)})).filter(r=>r.p && canEditPerson(r.pid));
   if(!ok.length) return;
+  // vrácením rytmu se nesmí objevit noční těsně před služební cestou
+  const bad=ok.map(r=>{ let l=r.to; while(l>=r.from && !isPlannable(r.p,l)) l=addDays(l,-1);
+    if(l<r.from || !shifts.some(x=>isOff(x) && x.personId===r.pid && x.from<=l && x.to>=l)) return null;
+    const code=rotCodeOn(r.pid, l), next=addDays(l,1);
+    return NIGHT_CODES.includes(code) && tripOn(r.p, next) ? {name:r.p.name, night:l, code, trip:next} : null; }).filter(Boolean);
+  if(bad.length){ showTripWarning(bad, 'Rytmus nebyl vrácen.'); return; }
   busySel=true; render();
   try{
     for(const r of ok) await clearRange('shifts', r.p, r.from, r.to, isOff);
@@ -1082,6 +1096,37 @@ function findCollisions(person, from, to){
   });
   return list;
 }
+
+/* ---- Noční směna před služební cestou (Robert, 12/2026) ----
+   Z noční směny se na služební cestu nejede: noční (N, N12) v den těsně před
+   začátkem SC se nedovolí naplánovat — z obou stran (SC za noční i noční před SC). */
+const NIGHT_CODES = ['N','N12'];
+const TRIP_TYPE = 'Služební cesta';
+/* Noční směna, kterou člověk v den ds opravdu má (ruční, jinak z rytmu); null = nemá. */
+function nightOn(p, ds){
+  const a=(absenceMap(ds,ds)[p.id]||{})[ds];
+  if(a && a.days!==0.5 && !isPresentAbs(a)) return null;
+  const m=(shiftMap(ds,ds)[p.id]||{})[ds];
+  const code = m ? (isOff(m)?null:m.shift) : rotCodeOn(p.id, ds);
+  return NIGHT_CODES.includes(code) ? code : null;
+}
+/* Začíná v den ds služební cesta, nebo v něm trvá? */
+const tripOn = (p, ds) => ((absenceMap(ds,ds)[p.id]||{})[ds]||{}).type===TRIP_TYPE;
+/* Plánuje se SC od–do: noční směna den před prvním plánovatelným dnem cesty. */
+function nightBeforeTrip(p, from, to){
+  let f=from; while(f<=to && !isPlannable(p,f)) f=addDays(f,1);
+  if(f>to) return null;
+  const prev=addDays(f,-1), code=nightOn(p, prev);
+  return code ? {name:p.name, night:prev, code, trip:f} : null;
+}
+/* Plánuje se noční od–do: navazuje na poslední naplánovaný den služební cesta? */
+function tripAfterNight(p, from, to){
+  let l=to; while(l>=from && !isPlannable(p,l)) l=addDays(l,-1);
+  if(l<from) return null;
+  const next=addDays(l,1);
+  return tripOn(p, next) ? {name:p.name, night:l, trip:next} : null;
+}
+function showTripWarning(list, note){ collision={kind:'trip', list, note:note||''}; render(); }
 
 /* ---- Rotace (automatické rozplánování celého roku) — v okně jména ---- */
 /* Kde začne cyklus nově nastaveného rytmu: týdenní rytmy začínají první směnou
@@ -1111,7 +1156,13 @@ async function assignRotation(personId, plan, from){
     const anchor=rotAnchor(plan, from);
     const segments=past.concat([anchor?{plan, from, anchor}:{plan, from}]);
     await setDoc(doc(db,'rotations',p.id),{segments, personName:p.name, by:me.email, at:serverTimestamp()});
-    toast('Rozplánováno od '+dCz(from)+' dál. Co bylo předtím, zůstalo beze změny.','ok'); pdlg=null; sel=null; render();
+    toast('Rozplánováno od '+dCz(from)+' dál. Co bylo předtím, zůstalo beze změny.','ok'); pdlg=null; sel=null;
+    // nový rytmus mohl dát noční těsně před už naplánovanou služební cestu → upozornit
+    rotById[p.id]=Object.assign({}, rotById[p.id], {segments});
+    const bad=absences.filter(a=>a.personId===p.id && a.type===TRIP_TYPE && a.from>from && a.to>=today())
+      .map(a=>nightBeforeTrip(p, a.from, a.to)).filter(Boolean);
+    if(bad.length) showTripWarning(bad, 'Rytmus je uložený — směnu před služební cestou je potřeba změnit.');
+    else render();
   }catch(e){ toast('Nepodařilo se uložit rotaci: '+e.message,'err'); }
 }
 async function clearRotation(personId, from){
@@ -1977,7 +2028,24 @@ function dialogView(){
   </div></div>`;
 }
 
+/* Noční směna před služební cestou — jen upozornění, nic se neukládá (u rytmu už uloženo je). */
+function tripView(){
+  const items=collision.list.map(c=>`<div class="absitem"><span class="dot" style="background:${SHIFT_BY[c.code].fill}"></span>
+      <div class="info"><b>${esc(c.name)}</b>
+        <div>${esc(SHIFT_BY[c.code].name)} ${dCz(c.night)} → služební cesta od ${dCz(c.trip)}</div></div></div>`).join('');
+  return `<div class="dlg-wrap" id="col-wrap"><div class="dlg">
+    <div class="t">⚠️ Noční směna před služební cestou<button class="x" id="col-x">✕</button></div>
+    <div class="c">
+      <p style="margin:0 0 10px">Z noční směny pracovník nemůže cestovat na služební cestu:</p>
+      ${items}
+      <p style="margin:12px 0 0;font-weight:700">Je nutné změnit plánovanou směnu před služební cestou.</p>
+      ${collision.note?`<p style="margin:8px 0 0;color:#b45309">${esc(collision.note)}</p>`:''}
+    </div>
+    <div class="b"><button class="btn-primary" id="col-cancel">Rozumím</button></div>
+  </div></div>`;
+}
 function collisionView(){
+  if(collision.kind==='trip') return tripView();
   const items=collision.list.map(c=>{
     const T=TYPE_BY['Dovolená'];
     return `<div class="absitem"><span class="dot" style="background:${T.fill}"></span>
