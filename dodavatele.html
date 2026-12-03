@@ -59,7 +59,7 @@
   .cat.on{background:var(--navy-2);border-color:var(--navy-2);color:#fff}.cat.on small{color:#dbe6f6}
   .list{display:grid;gap:9px}
   .card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:13px 16px;
-    display:grid;grid-template-columns:minmax(0,5fr) minmax(250px,3fr) minmax(0,2fr);gap:4px 18px}
+    display:grid;grid-template-columns:minmax(0,5fr) minmax(250px,5fr) minmax(0,2fr);gap:4px 18px}
   .card>.side{justify-self:end}
   /* box „E-mail pro poptávku" uprostřed karty (Robert, 12/2026) */
   .rfqbox{align-self:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;
@@ -68,7 +68,16 @@
   .rfqbox .em{font-size:13.5px;font-weight:700;color:#0f2f5f;word-break:break-word}
   .rfqbox.none{border:1px dashed #cbd5e1;background:#f8fafc}
   .rfqbox.none .em{font-weight:500;color:#94a3b8}
-  @media(max-width:1000px){.card{grid-template-columns:minmax(0,1fr) auto}.card>.rfqbox{grid-column:1 / -1;order:3;margin-top:6px;min-height:0}}
+  /* dva boxy vedle sebe (když je místo), jinak pod sebou */
+  .boxes{align-self:center;display:flex;flex-wrap:wrap;gap:8px}
+  .boxes>div{flex:1 1 200px}
+  .reqbox{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;
+    border:2px solid #1f7a46;border-radius:10px;padding:9px 12px;background:#eefaf3;min-height:96px}
+  .reqbox .lb{font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:#4b7a61}
+  .reqbox .em{font-size:13.5px;font-weight:700;color:#14532d}
+  button.newreq{background:#1f7a46;border:0;color:#fff;font-weight:700;font-size:13px;padding:8px 13px;border-radius:8px;white-space:nowrap;cursor:pointer}
+  button.newreq:hover{filter:brightness(1.12)}
+  @media(max-width:1000px){.card{grid-template-columns:minmax(0,1fr) auto}.card>.boxes{grid-column:1 / -1;order:3;margin-top:6px}.boxes>div{min-height:0}}
   .card .nm{font-size:16px;font-weight:800;color:var(--navy-1)}
   .card .meta{font-size:12.5px;color:var(--muted)}
   .card .nt{font-size:13.5px;margin-top:3px}
@@ -1247,7 +1256,7 @@ function resultsView(){
     const fq=fold(s), all=[]; for(let i=0;i<base.other.length;i++) if(base.otherF[i].includes(fq)) all.push(base.other[i]);
     const o=all.sort((a,b)=>(mailOf([b[6]])?1:0)-(mailOf([a[6]])?1:0)).slice(0,60);   // s kontaktem nahoru
     h+=`<div class="other"><h3>Celosvětový seznam — shoda v názvu (${o.length}${o.length===60?'+':''})</h3>${o.length
-      ? o.map(r=>`<div class="orow"><span><b>${esc(r[0])}</b><br><span class="muted">${esc([r[1],r[4]].filter(Boolean).join(', '))} · č. dodavatele ${esc(r[6])}</span><br><span class="muted">E-mail pro poptávku: </span>${mailOf([r[6]])?`<b>${esc(mailOf([r[6]]))}</b> ${rfqBtn(mailOf([r[6]]), r[4]==='CZ')}`:'<span class="muted">není k dispozici</span>'}</span><span class="dic">${esc(r[5]||'—')}</span></div>`).join('')
+      ? o.map(r=>`<div class="orow"><span><b>${esc(r[0])}</b><br><span class="muted">${esc([r[1],r[4]].filter(Boolean).join(', '))} · č. dodavatele ${esc(r[6])}</span><br><span class="muted">E-mail pro poptávku: </span>${mailOf([r[6]])?`<b>${esc(mailOf([r[6]]))}</b> ${rfqBtn(mailOf([r[6]]), r[4]==='CZ')}`:'<span class="muted">není k dispozici</span>'}${canNewReq()?' '+reqBtn(r[0],[String(r[6])],r[5]):''}</span><span class="dic">${esc(r[5]||'—')}</span></div>`).join('')
       : '<div class="orow muted">Žádná firma s tímto názvem.</div>'}</div>`;
   }
   return h;
@@ -1297,6 +1306,22 @@ const rfqBox = (mail, cz) => mail
   ? `<div class="rfqbox"><span class="lb">E-mail pro poptávku</span><span class="em">${esc(mail)}</span>${rfqBtn(mail, cz)}</div>`
   : `<div class="rfqbox none"><span class="lb">E-mail pro poptávku</span><span class="em">e-mail není k dispozici</span></div>`;
 
+/* Box „Nákupní požadavek" — založí v Nákupu nový požadavek s tímto dodavatelem (Robert, 12/2026). */
+function canNewReq(){
+  try{ if(window.parent!==window && window.parent.minimoCanNew) return window.parent.minimoCanNew(); }catch(e){}
+  const m=(me&&me.modules&&me.modules.nakup)||''; return m!=='read' && m!=='none';
+}
+const reqBtn = (name, codes, dic) => `<button type="button" class="newreq" data-a="newreq" data-n="${esc(name)}" data-c="${esc(codes.join(','))}" data-d="${esc(dic||'')}">➕ Založit požadavek</button>`;
+const reqBox = x => canNewReq()
+  ? `<div class="reqbox"><span class="lb">Nákupní požadavek</span><span class="em">s tímto dodavatelem</span>${reqBtn(x.n, x.codes, x.d)}</div>` : '';
+function newRequest(el){
+  const codes=String(el.dataset.c||'').split(',').filter(Boolean);
+  const s={name:el.dataset.n, codes, dic:el.dataset.d, mail:mailOf(codes)};
+  try{ if(window.parent!==window && window.parent.minimoNewFromSupplier){ window.parent.minimoNewFromSupplier(s); return; } }catch(e){}
+  sessionStorage.setItem('minimo-new-sup', JSON.stringify(s));   // samostatná stránka → otevřít Nákup
+  location.href='nakup.html';
+}
+
 function card(r){
   const x=r.x, ico=(x.co==='CZ' && /^CZ\d{8}$/.test(x.d)) ? x.d.slice(2) : '';
   const b=[];
@@ -1310,7 +1335,7 @@ function card(r){
       <div class="meta">${esc([x.a,x.z,x.c].filter(Boolean).join(', '))} · č. dodavatele ${esc(x.codes.join(', '))}</div>
       ${x.note?`<div class="nt">${esc(x.note)}</div>`:''}
       <div class="tags">${x.cat.map(c=>`<span class="tag${r.hits.includes(c)?' hit':''}">${esc(CATS[c][0])}</span>`).join('')}${b.join('')}</div></div>
-    ${rfqBox(mailOf(x.codes), x.co==='CZ')}
+    <div class="boxes">${rfqBox(mailOf(x.codes), x.co==='CZ')}${reqBox(x)}</div>
     <div class="side"><span class="dic">DIČ <b>${esc(x.d||'—')}</b></span>
       ${x.d?`<button type="button" data-a="copy" data-v="${esc(x.d)}">${T('Kopírovat DIČ')}</button>`:''}
       ${ico?`<a href="https://ares.gov.cz/ekonomicke-subjekty?ico=${ico}" target="_blank" rel="noopener">ARES</a>`:''}
@@ -1409,6 +1434,7 @@ app.addEventListener('click', async e=>{
   if(a==='cat'){ const k=el.dataset.k||null; sel=(sel===k)?null:k; limit=40; render(); return; }
   if(a==='more'){ limit+=40; render(); return; }
   if(a==='copy'){ try{ await navigator.clipboard.writeText(el.dataset.v); toast('DIČ '+el.dataset.v+' zkopírováno.'); }catch(err){ toast('Kopírování nejde, DIČ: '+el.dataset.v); } return; }
+  if(a==='newreq'){ newRequest(el); return; }
   if(a==='imp-open' && canWrite()){ imp={}; render(); return; }
   if(a==='imp-close' || (a==='imp-bg' && e.target===el)){ if(imp&&imp.busy) return; imp=null; render(); return; }
   if(a==='imp-run'){ runImport(); return; }

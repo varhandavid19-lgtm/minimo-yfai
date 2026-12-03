@@ -1024,7 +1024,39 @@ function syncDodFrame(){
   }
   h.style.display='block';
 }
-function render(){ renderInner(); syncDodFrame(); }
+function render(){ renderInner(); syncDodFrame(); takePendingSup(); }
+
+/* „➕ Založit požadavek" z Dodavatelů (Robert, 12/2026): nový požadavek s předvyplněným dodavatelem.
+   Údaje se doberou z dosavadních požadavků se stejným číslem dodavatele (nejnovější mají přednost). */
+const blankRequest = ()=>({status:'nový',typ:'Nový požadavek',poradove:'',sklad:'',popis:'',duvod:'',priorita:'běžná',mnozstvi:1,jednotka:'ks',cena:'',mena:'CZK',
+  dodavatel:'',vyrobce:'',ucet:'',costcenter:'',usek:'',stroj:'',datum:'',min:0,max:0,newStock:false,url:'',notifyEmail:'',poznamka:''});
+function supplierRequest(s){
+  const dg=v=>String(v||'').replace(/\D/g,''), codes=(s.codes||[]).map(String).filter(dg);
+  const ts=r=>(r.createdTs&&r.createdTs.seconds)||0;
+  const hit=rows.filter(r=>dg(r.supplierNo) && codes.some(c=>dg(c)===dg(r.supplierNo))).sort((a,b)=>ts(b)-ts(a));
+  const pick=(k,list=hit)=>{ const r=list.find(x=>String(x[k]||'').trim()); return r?String(r[k]).trim():''; };
+  const conf=hit.find(x=>x.supConfirmed && x.dodavatel);
+  const name=canonSupplier(conf?conf.dodavatel:s.name);
+  const byMail=hit.slice().sort((a,b)=>String(b.supplierEmailAt||'').localeCompare(String(a.supplierEmailAt||'')));
+  const mail=pick('supplierEmail',byMail)||String(s.mail||'');   // „Jan NOVÁK <adresa>" → jen adresy, ať jdou použít pro PO
+  return Object.assign(blankRequest(),{dodavatel:name, _preSup:name,
+    supplierNo:pick('supplierNo')||codes[0]||'', supplierIco:pick('supplierIco')||String(s.dic||''),
+    supplierDue:pick('supplierDue'), supplierEmail:(mail.match(/[^\s<>;,"']+@[^\s<>;,"']+/g)||[]).join(', ')||mail});
+}
+window.minimoCanNew = ()=>!!(me && dataReady && cfg) && !nakupBlocked() && !isNakupRO();
+window.minimoNewFromSupplier = s=>{
+  if(!window.minimoCanNew() || editing) return false;
+  editing=supplierRequest(s); tab='pozadavky';
+  modalTab='pozadavek'; pendingFiles=[]; recvEdit=false; supEdit=false; uploadBusy=false; errs={}; footMsg='';
+  render(); return true;
+};
+/* Dodavatelé otevření samostatně: vybraný dodavatel čeká v sessionStorage, dokud se Nákup nenačte. */
+function takePendingSup(){
+  if(!window.minimoCanNew || !window.minimoCanNew()) return;
+  let s=null;
+  try{ s=sessionStorage.getItem('minimo-new-sup'); if(!s) return; sessionStorage.removeItem('minimo-new-sup'); s=JSON.parse(s); }catch(e){ return; }
+  window.minimoNewFromSupplier(s);
+}
 function renderInner(){
   const app=document.getElementById('app');
   if(!authReady){ app.innerHTML=splash('Připojuji se k Firebase…'); window.i18nApply&&window.i18nApply(app); return; }
@@ -1691,7 +1723,14 @@ function modalView(){
       <button class="mtab ${modalTab==='historie'?'on':''}" data-a="mtab" data-v="historie">Historie</button>
     </div>` : '';
   let content;
-  if(isNew) content = `${roleBar}<div class="form">${body}</div>${attBlock}`;
+  const preSup = (isNew && r._preSup!==undefined) ? `<div class="recvbox"><div class="recvh">🏢 Dodavatel – předvyplněno ze systému</div><div class="recvgrid">
+      <div><span>Dodavatel</span><b>${esc(r._preSup||'—')}</b></div>
+      <div><span>Číslo dodavatele</span><b>${esc(r.supplierNo||'—')}</b></div>
+      <div><span>IČO/DIČ</span><b>${esc(r.supplierIco||'—')}</b></div>
+      <div><span>Splatnost faktur</span><b>${esc(r.supplierDue||'—')}</b></div>
+      <div><span>E-mail pro zasílání PL</span><b>${esc(r.supplierEmail||'—')}</b></div>
+    </div><div class="muted" style="font-size:11.5px;padding:0 12px 9px">Údaje se uloží s požadavkem. Když pole Dodavatel přepíšete na jiného, nepoužijí se.</div></div>` : '';
+  if(isNew) content = `${roleBar}${preSup}<div class="form">${body}</div>${attBlock}`;
   else if(modalTab==='prijem') content = receiveInfo + supplierInfo;
   else if(modalTab==='prilohy') content = attBlock;
   else if(modalTab==='historie') content = histContent;
@@ -3068,6 +3107,10 @@ async function createRequest(){
   // Nově založený požadavek je VŽDY ve stavu „nový" — nezáleží na ceně ani ostatních polích.
   // Do „ve schvalování" ho posune až sklad/schvalovatel (nebo se cena doplní později u existujícího požadavku).
   delete rec._id; delete rec.files;
+  if(rec._preSup!==undefined){   // dodavatel z Dodavatelů: když ho uživatel přepsal, jeho údaje se neuloží
+    if(supNorm(rec.dodavatel)!==supNorm(canonSupplier(rec._preSup))) ['supplierNo','supplierIco','supplierDue','supplierEmail'].forEach(k=>delete rec[k]);
+    delete rec._preSup;
+  }
   const refNew=await addDoc(collection(db,'requests'),rec);
   // připravené přílohy nahraj až teď, když máme id požadavku
   if(pendingFiles.length){
@@ -3323,8 +3366,7 @@ async function act(a,v,el,ev){
     case 'dlg-no':{const d=dlg;dlg=null;render();d.resolve(d.kind==='prompt'?null:false);return;}
 
     case 'new':
-      editing={status:'nový',typ:'Nový požadavek',poradove:'',sklad:'',popis:'',duvod:'',priorita:'běžná',mnozstvi:1,jednotka:'ks',cena:'',mena:'CZK',
-        dodavatel:'',vyrobce:'',ucet:'',costcenter:'',usek:'',stroj:'',datum:'',min:0,max:0,newStock:false,url:'',notifyEmail:'',poznamka:''};
+      editing=blankRequest();
       modalTab='pozadavek'; pendingFiles=[]; recvEdit=false; supEdit=false; uploadBusy=false; errs={};footMsg='';break;
     case 'open':{ editing=JSON.parse(JSON.stringify(rows.find(r=>r._id===v)));
       if(editing.newStock===undefined) editing.newStock=(Number(editing.min)||0)>0||(Number(editing.max)||0)>0;
