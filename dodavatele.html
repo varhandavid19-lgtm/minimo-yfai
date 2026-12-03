@@ -49,6 +49,10 @@
   .opts{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:12px;font-size:13.5px}
   .opts label{display:flex;gap:7px;align-items:center;cursor:pointer;min-height:30px}
   .opts input{width:17px;height:17px;accent-color:var(--navy-2)}
+  /* filtr „Pouze firmy s kontaktem" vpravo (Robert, 12/2026) */
+  .opts label.onlymail{margin-left:auto;border:2px solid #1b4b8f;border-radius:9px;padding:4px 14px;background:#f5f9ff;font-weight:700;color:#0f2f5f}
+  .opts label.onlymail.on{background:#1b4b8f;color:#fff}
+  .opts label.onlymail.on input{accent-color:#1f7a46}
 
   .status{font-size:14px;color:var(--muted);margin:16px 2px 10px}
   .status b{color:var(--text)}
@@ -1016,7 +1020,7 @@ if(window.registerI18N) window.registerI18N({
 let me=null, authReady=false, loading=false, loadErr='', meta=null, base=null;
 let loginBusy=false, loginErr='', toastMsg='', toastKind='', toastT=null;
 let q='', sel=null, limit=40, imp=null;
-let opt = {near:false, foreign:true, svc:false, all:false};
+let opt = {near:false, foreign:true, svc:false, all:false, mail:false};
 try{ Object.assign(opt, JSON.parse(localStorage.getItem('dod-opt')||'{}')); }catch(e){}
 const saveOpt = () => { try{ localStorage.setItem('dod-opt', JSON.stringify(opt)); }catch(e){} };
 
@@ -1229,13 +1233,24 @@ function mainView(){
         <label><input type="checkbox" data-o="foreign" ${opt.foreign?'checked':''}>${T('Zahrnout vybrané zahraniční distributory')}</label>
         <label><input type="checkbox" data-o="svc" ${opt.svc?'checked':''}>${T('Zobrazit i služby a úřady')}</label>
         <label><input type="checkbox" data-o="all" ${opt.all?'checked':''}>${T('Hledat název i v celosvětovém seznamu')}</label>
+        <label class="onlymail${opt.mail?' on':''}"><input type="checkbox" data-o="mail" ${opt.mail?'checked':''}>📨 ${T('Pouze firmy s kontaktem')}</label>
       </div></div>
     ${resultsView()}
     ${footView()}`;
 }
+const otherRow = r=>`<div class="orow"><span><b>${esc(r[0])}</b><br><span class="muted">${esc([r[1],r[4]].filter(Boolean).join(', '))} · č. dodavatele ${esc(r[6])}</span><br><span class="muted">E-mail pro poptávku: </span>${mailOf([r[6]])?`<b>${esc(mailOf([r[6]]))}</b> ${rfqBtn(mailOf([r[6]]), r[4]==='CZ')}`:'<span class="muted">není k dispozici</span>'}${canNewReq()?' '+reqBtn(r[0],[String(r[6])],r[5]):''}</span><span class="dic">${esc(r[5]||'—')}</span></div>`;
 function resultsView(){
   const s=q.trim();
   let out, catScore={};
+  if(!s && !sel && opt.mail){   // jen filtr kontaktu → rovnou vypsat všechny firmy s e-mailem
+    const list=base.main.filter(hasMail).sort((a,b)=>a.n.localeCompare(b.n,'cs')).map(x=>({x,sc:0,hits:[]}));
+    const rest=base.other.filter(r=>mailOf([r[6]]));
+    const n=list.length+rest.length;
+    return `<p class="status">${n?`<b>${n}</b> ${plural(n)} s kontaktním e-mailem`:'Žádný dodavatel zatím nemá v minimu kontaktní e-mail.'}</p>${catsView({})}`
+      +(list.length?`<div class="list">${list.slice(0,limit).map(card).join('')}</div>`:'')
+      +(list.length>limit?`<button class="more" data-a="more">Zobrazit dalších ${Math.min(40,list.length-limit)} z ${list.length-limit}</button>`:'')
+      +(rest.length?`<div class="other"><h3>Z celosvětového seznamu s kontaktem (${rest.length})</h3>${rest.map(otherRow).join('')}</div>`:'');
+  }
   if(!s && !sel){
     return `<p class="status"><b>${numCz(base.main.length)}</b> dodavatelů se sortimentem k prohledání. Vyber skupinu nebo napiš, co sháníš.</p>${catsView({})}`;
   }
@@ -1246,17 +1261,18 @@ function resultsView(){
     ({out,catScore}=search(s));
     if(sel) out=out.filter(r=>r.x.cat.includes(sel));
   }
+  if(opt.mail) out=out.filter(r=>hasMail(r.x));
   const label = s ? `„${esc(s)}“` : esc(CATS[sel][0]);
   let h=`<p class="status">${out.length?`<b>${out.length}</b> ${plural(out.length)} pro ${label}${sel&&s?' · skupina '+esc(CATS[sel][0]):''}`:`Pro ${label} jsem nic nenašel.`}</p>${catsView(catScore)}`;
   if(out.length){
     h+=`<div class="list">${out.slice(0,limit).map(card).join('')}</div>`;
     if(out.length>limit) h+=`<button class="more" data-a="more">Zobrazit dalších ${Math.min(40,out.length-limit)} z ${out.length-limit}</button>`;
-  } else h+=`<div class="empty">Zkus obecnější slovo (např. „páska“ místo „páska 50 mm“), nebo vyber skupinu výše. Firmu najdeš i podle názvu — zaškrtni „Hledat název i v celosvětovém seznamu“.</div>`;
+  } else h+=`<div class="empty">${opt.mail?'Žádná nalezená firma nemá kontaktní e-mail. Vypni filtr „Pouze firmy s kontaktem“ a uvidíš všechny.':'Zkus obecnější slovo (např. „páska“ místo „páska 50 mm“), nebo vyber skupinu výše. Firmu najdeš i podle názvu — zaškrtni „Hledat název i v celosvětovém seznamu“.'}</div>`;
   if(opt.all && s){
-    const fq=fold(s), all=[]; for(let i=0;i<base.other.length;i++) if(base.otherF[i].includes(fq)) all.push(base.other[i]);
+    const fq=fold(s), all=[]; for(let i=0;i<base.other.length;i++) if(base.otherF[i].includes(fq) && (!opt.mail || mailOf([base.other[i][6]]))) all.push(base.other[i]);
     const o=all.sort((a,b)=>(mailOf([b[6]])?1:0)-(mailOf([a[6]])?1:0)).slice(0,60);   // s kontaktem nahoru
     h+=`<div class="other"><h3>Celosvětový seznam — shoda v názvu (${o.length}${o.length===60?'+':''})</h3>${o.length
-      ? o.map(r=>`<div class="orow"><span><b>${esc(r[0])}</b><br><span class="muted">${esc([r[1],r[4]].filter(Boolean).join(', '))} · č. dodavatele ${esc(r[6])}</span><br><span class="muted">E-mail pro poptávku: </span>${mailOf([r[6]])?`<b>${esc(mailOf([r[6]]))}</b> ${rfqBtn(mailOf([r[6]]), r[4]==='CZ')}`:'<span class="muted">není k dispozici</span>'}${canNewReq()?' '+reqBtn(r[0],[String(r[6])],r[5]):''}</span><span class="dic">${esc(r[5]||'—')}</span></div>`).join('')
+      ? o.map(otherRow).join('')
       : '<div class="orow muted">Žádná firma s tímto názvem.</div>'}</div>`;
   }
   return h;
