@@ -229,9 +229,11 @@
   .empq input:focus{outline:2px solid #2a5ea3;outline-offset:-1px}
   .cal td.d.split{position:relative}
   /* Hotline: úhlopříčka, nahoře od, dole do */
-  .cal td.d.hot{position:relative}
-  .cal td.d .hl-od,.cal td.d .hl-do{position:absolute;font-size:14px;font-weight:900;line-height:1;color:#0f172a;pointer-events:none;letter-spacing:-.6px;text-shadow:0 0 2px #fff}
-  .cal td.d .hl-od{left:2px;top:2px}.cal td.d .hl-do{right:2px;bottom:2px}
+  .cal td.d.hot{position:relative;height:39px}
+  /* nápis uprostřed přeruší šikmou čáru */
+  .cal td.d .hl-tx{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:7px;font-weight:900;line-height:1;letter-spacing:-.2px;color:#0f172a;background:#fff;padding:1px;border-radius:2px;pointer-events:none}
+  .cal td.d .hl-od,.cal td.d .hl-do{position:absolute;font-size:13px;font-weight:900;line-height:1;color:#0f172a;pointer-events:none;letter-spacing:-.6px;text-shadow:0 0 2px #fff}
+  .cal td.d .hl-od{left:2px;top:1px}.cal td.d .hl-do{right:2px;bottom:1px}
   .hl-in{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:12.5px}.hl-in input{font:inherit;width:70px;text-align:center;padding:5px 7px;border:1px solid #d5dce8;border-radius:8px}
   .cal td.d .lab-l{left:3px;top:3px}.cal td.d .lab-r{right:3px;bottom:3px}
   /* směna naplánovaná pod nepřítomností: jemná modrá linka dole */
@@ -1991,7 +1993,7 @@ function calendarView(){
         const base = a ? (TYPE_BY[a.type]||{}).fill : s ? (SHIFT_BY[s.code]||{}).fill : dd.holiday ? HOLIDAY_FILL : 'transparent';
         cls+=' hot';
         style=`background:linear-gradient(to bottom right, ${base||'transparent'} calc(50% - 1px), #475569 50%, ${HOTLINE_FILL} calc(50% + 1px))`;
-        inner=`${otMark}<span class="hl-od">${esc(hotShort(hl.od))}</span><span class="hl-do">${esc(hotShort(hl.do))}</span>`;
+        inner=`${otMark}<span class="hl-od">${esc(hotShort(hl.od))}</span><span class="hl-tx">HOTLINE</span><span class="hl-do">${esc(hotShort(hl.do))}</span>`;
         tt+=` • 📞 Hotline ${hl.od} – ${hl.do}`;
       }
       const dn=(p.notes||{})[dd.ds];
