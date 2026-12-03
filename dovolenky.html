@@ -228,16 +228,16 @@
   .empq{display:inline-flex}.empq input{font:inherit;font-size:13px;padding:7px 10px;border:1px solid #d5dce8;border-radius:8px;width:170px;background:#fff}
   .empq input:focus{outline:2px solid #2a5ea3;outline-offset:-1px}
   .cal td.d.split{position:relative}
-  /* Hotline: směna zůstává nahoře, hotline je blok dole (nápis + časy od–do) */
-  .cal td.d.hot{position:relative;height:52px}
-  .cal td.d.hot .lab{position:absolute;top:4px;left:0;right:0}
-  .cal td.d.hot.ot .lab{top:11px}
-  .cal td.d.hot .lab-l{top:4px}.cal td.d.hot .lab-r{top:4px;bottom:auto}
-  .cal td.d .hl-box{position:absolute;left:1px;right:1px;bottom:1px;height:30px;border-radius:4px;border-top:1px solid #475569;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#0f172a;pointer-events:none;overflow:hidden}
-  .cal td.d .hl-tx{font-size:7px;font-weight:900;line-height:1;letter-spacing:-.2px}
-  .cal td.d .hl-t{font-size:11px;font-weight:900;line-height:1;letter-spacing:-.5px;white-space:nowrap}
-  .cal td.d .hl-t.sm{font-size:10px}
+  /* Hotline: výška řádku se nemění — nahoře zmenšené písmeno směny, dole blok (nápis + časy od–do) */
+  .cal td.d.hot{position:relative}
+  .cal td.d.hot .lab{position:absolute;top:1px;left:0;right:0;font-size:11px;line-height:12px}
+  .cal td.d.hot .otmark{left:1px;right:auto;font-size:8px}
+  .cal td.d.hot .lab-l{top:2px;font-size:9px}.cal td.d.hot .lab-r{top:2px;bottom:auto;font-size:9px}
+  .cal td.d .hl-box{position:absolute;left:1px;right:1px;bottom:0;height:19px;border-radius:3px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;color:#0f172a;pointer-events:none;overflow:hidden}
+  .cal td.d .hl-tx{font-size:6px;font-weight:900;line-height:7px;letter-spacing:-.2px}
+  .cal td.d .hl-t{font-size:10.5px;font-weight:900;line-height:11px;letter-spacing:-.5px;white-space:nowrap}
+  .cal td.d .hl-t.sm{font-size:9px;line-height:9px;letter-spacing:-.4px}   /* s minutami: od a do pod sebou, bez nápisu */
   .hl-in{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:12.5px}.hl-in input{font:inherit;width:70px;text-align:center;padding:5px 7px;border:1px solid #d5dce8;border-radius:8px}
   .cal td.d .lab-l{left:3px;top:3px}.cal td.d .lab-r{right:3px;bottom:3px}
   /* směna naplánovaná pod nepřítomností: jemná modrá linka dole */
@@ -1996,10 +1996,10 @@ function calendarView(){
       // 📞 Hotline (jen Maintenance): směna / nepřítomnost zůstává vidět nahoře, hotline je blok ve spodní části
       const hl = section==='maintenance' ? (p.hotline||{})[dd.ds] : null;
       if(hl){
-        const od=hotShort(hl.od), dobu=hotShort(hl.do), jeden=(od+dobu).indexOf(':')<0;   // celé hodiny se vejdou na řádek
+        const od=hotShort(hl.od), dobu=hotShort(hl.do), jeden=(od+dobu).indexOf(':')<0;   // s minutami: od a do pod sebou, nápis se vynechá
         cls+=' hot';
-        inner+=`<span class="hl-box" style="background:${HOTLINE_FILL}"><span class="hl-tx">HOTLINE</span>${
-          jeden ? `<span class="hl-t">${esc(od)}–${esc(dobu)}</span>` : `<span class="hl-t sm">${esc(od)}</span><span class="hl-t sm">${esc(dobu)}</span>`}</span>`;
+        inner+=`<span class="hl-box" style="background:${HOTLINE_FILL}">${jeden
+          ? `<span class="hl-tx">HOTLINE</span><span class="hl-t">${esc(od)}–${esc(dobu)}</span>` : `<span class="hl-t sm">${esc(od)}</span><span class="hl-t sm">${esc(dobu)}</span>`}</span>`;
         tt+=` • 📞 Hotline ${hotFull(hl.od)} – ${hotFull(hl.do)}`;
       }
       const dn=(p.notes||{})[dd.ds];
