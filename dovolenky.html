@@ -1030,7 +1030,8 @@ async function applyHalfOt(){
 /* 📞 Hotline (Robert, 12/2026): pohotovost mimo pracovní dobu, jen Maintenance. Ukládá se ke jménu
    jako people.hotline {'RRRR-MM-DD':{od:'HH:MM', do:'HH:MM'}} — nezávisle na směně i nepřítomnosti. */
 const HOTLINE_FILL = '#5eead4';
-const hotShort = t => String(t||'').replace(/^0/,'').replace(/:00$/,'');   // 06:00 → 6, 14:30 → 14:30
+const hotFull = t => t==='00:00' ? '24:00' : String(t||'');            // půlnoc se píše 24 (nula se plete s písmenem O)
+const hotShort = t => hotFull(t).replace(/^0(?=[1-9])/,'').replace(/:00$/,'');   // 06:00 → 6, 14:30 → 14:30, 00:00 → 24
 const selHasHotline = () => [...selMap()].some(([pid,days])=>{ const p=personById(pid); return p && [...days].some(ds=>(p.hotline||{})[ds]); });
 /* Čas hotline vždy 24h: bere „14", „1430", „14:30", „6.30" → „HH:MM"; jinak null. */
 function parseHot(v){
@@ -1038,6 +1039,7 @@ function parseHot(v){
   if(!m) return null;
   const h=+m[1], mi=+(m[2]||0);
   if(h>24 || mi>59 || (h===24 && mi)) return null;
+  if(h%24===0 && !mi) return '24:00';
   return String(h%24).padStart(2,'0')+':'+String(mi).padStart(2,'0');
 }
 async function applyHotline(remove){
@@ -1998,7 +2000,7 @@ function calendarView(){
         cls+=' hot';
         inner+=`<span class="hl-box" style="background:${HOTLINE_FILL}"><span class="hl-tx">HOTLINE</span>${
           jeden ? `<span class="hl-t">${esc(od)}–${esc(dobu)}</span>` : `<span class="hl-t sm">${esc(od)}</span><span class="hl-t sm">${esc(dobu)}</span>`}</span>`;
-        tt+=` • 📞 Hotline ${hl.od} – ${hl.do}`;
+        tt+=` • 📞 Hotline ${hotFull(hl.od)} – ${hotFull(hl.do)}`;
       }
       const dn=(p.notes||{})[dd.ds];
       if(dn){ cls+=' hasnote'; tt+=` • 📝 ${dn}`; }
