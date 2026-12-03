@@ -228,12 +228,16 @@
   .empq{display:inline-flex}.empq input{font:inherit;font-size:13px;padding:7px 10px;border:1px solid #d5dce8;border-radius:8px;width:170px;background:#fff}
   .empq input:focus{outline:2px solid #2a5ea3;outline-offset:-1px}
   .cal td.d.split{position:relative}
-  /* Hotline: úhlopříčka, nahoře od, dole do */
-  .cal td.d.hot{position:relative;height:39px}
-  /* nápis uprostřed přeruší šikmou čáru */
-  .cal td.d .hl-tx{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:7px;font-weight:900;line-height:1;letter-spacing:-.2px;color:#0f172a;background:#fff;padding:1px;border-radius:2px;pointer-events:none}
-  .cal td.d .hl-od,.cal td.d .hl-do{position:absolute;font-size:13px;font-weight:900;line-height:1;color:#0f172a;pointer-events:none;letter-spacing:-.6px;text-shadow:0 0 2px #fff}
-  .cal td.d .hl-od{left:2px;top:1px}.cal td.d .hl-do{right:2px;bottom:1px}
+  /* Hotline: směna zůstává nahoře, hotline je blok dole (nápis + časy od–do) */
+  .cal td.d.hot{position:relative;height:52px}
+  .cal td.d.hot .lab{position:absolute;top:4px;left:0;right:0}
+  .cal td.d.hot.ot .lab{top:11px}
+  .cal td.d.hot .lab-l{top:4px}.cal td.d.hot .lab-r{top:4px;bottom:auto}
+  .cal td.d .hl-box{position:absolute;left:1px;right:1px;bottom:1px;height:30px;border-radius:4px;border-top:1px solid #475569;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#0f172a;pointer-events:none;overflow:hidden}
+  .cal td.d .hl-tx{font-size:7px;font-weight:900;line-height:1;letter-spacing:-.2px}
+  .cal td.d .hl-t{font-size:11px;font-weight:900;line-height:1;letter-spacing:-.5px;white-space:nowrap}
+  .cal td.d .hl-t.sm{font-size:10px}
   .hl-in{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:12.5px}.hl-in input{font:inherit;width:70px;text-align:center;padding:5px 7px;border:1px solid #d5dce8;border-radius:8px}
   .cal td.d .lab-l{left:3px;top:3px}.cal td.d .lab-r{right:3px;bottom:3px}
   /* směna naplánovaná pod nepřítomností: jemná modrá linka dole */
@@ -1797,7 +1801,7 @@ function selBarView(){
 function legendView(){
   const items = typesFor(section).map(t=>`<span class="item"><span class="sw" style="background:${t.fill}"></span>${esc(t.k)}</span>`).join('')
     + `<span class="item"><span class="sw" style="background:${HOLIDAY_FILL}"></span>Svátek (státní)</span>`
-    + (section==='maintenance' ? `<span class="item"><span class="sw" style="background:linear-gradient(to bottom right, #fff calc(50% - 1px), #475569 50%, ${HOTLINE_FILL} calc(50% + 1px))"></span>Hotline (od / do)</span>` : '')
+    + (section==='maintenance' ? `<span class="item"><span class="sw" style="background:${HOTLINE_FILL}"></span>Hotline (spodní část políčka, od–do)</span>` : '')
     + `<span class="item"><span class="sw" style="background:#eef1f5"></span>Víkend</span>`;
   const shItems = SHIFTS.map(s=>`<span class="item"><span class="sw" style="background:${s.fill}"></span>${s.noLabel?esc(T(s.name)):(esc(s.k)+' · '+esc(T(s.name)))}${s.hours?(' ('+esc(T(s.hours))+')'):''}</span>`).join('');
   return `<div class="legend"><span class="lg-h">Nepřítomnost:</span>${items}</div>
@@ -1987,13 +1991,13 @@ function calendarView(){
         inner='<span class="lab lab-sv">SV</span>';
       }
       if(halfOt && !inner.includes('otmark')) inner=otMark+inner;   // ½P i na dni bez směny / svátku
-      // 📞 Hotline (jen Maintenance): úhlopříčně — nahoře od kolika, dole do kolika
+      // 📞 Hotline (jen Maintenance): směna / nepřítomnost zůstává vidět nahoře, hotline je blok ve spodní části
       const hl = section==='maintenance' ? (p.hotline||{})[dd.ds] : null;
       if(hl){
-        const base = a ? (TYPE_BY[a.type]||{}).fill : s ? (SHIFT_BY[s.code]||{}).fill : dd.holiday ? HOLIDAY_FILL : 'transparent';
+        const od=hotShort(hl.od), dobu=hotShort(hl.do), jeden=(od+dobu).indexOf(':')<0;   // celé hodiny se vejdou na řádek
         cls+=' hot';
-        style=`background:linear-gradient(to bottom right, ${base||'transparent'} calc(50% - 1px), #475569 50%, ${HOTLINE_FILL} calc(50% + 1px))`;
-        inner=`${otMark}<span class="hl-od">${esc(hotShort(hl.od))}</span><span class="hl-tx">HOTLINE</span><span class="hl-do">${esc(hotShort(hl.do))}</span>`;
+        inner+=`<span class="hl-box" style="background:${HOTLINE_FILL}"><span class="hl-tx">HOTLINE</span>${
+          jeden ? `<span class="hl-t">${esc(od)}–${esc(dobu)}</span>` : `<span class="hl-t sm">${esc(od)}</span><span class="hl-t sm">${esc(dobu)}</span>`}</span>`;
         tt+=` • 📞 Hotline ${hl.od} – ${hl.do}`;
       }
       const dn=(p.notes||{})[dd.ds];
