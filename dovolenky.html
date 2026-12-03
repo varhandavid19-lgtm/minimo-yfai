@@ -230,9 +230,9 @@
   .cal td.d.split{position:relative}
   /* Hotline: úhlopříčka, nahoře od, dole do */
   .cal td.d.hot{position:relative}
-  .cal td.d .hl-od,.cal td.d .hl-do{position:absolute;font-size:9px;font-weight:800;line-height:1;color:#0f172a;pointer-events:none;letter-spacing:-.3px}
-  .cal td.d .hl-od{left:1px;top:2px}.cal td.d .hl-do{right:1px;bottom:2px}
-  .hl-in{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:12.5px}.hl-in input{font:inherit;padding:5px 7px;border:1px solid #d5dce8;border-radius:8px}
+  .cal td.d .hl-od,.cal td.d .hl-do{position:absolute;font-size:14px;font-weight:900;line-height:1;color:#0f172a;pointer-events:none;letter-spacing:-.6px;text-shadow:0 0 2px #fff}
+  .cal td.d .hl-od{left:2px;top:2px}.cal td.d .hl-do{right:2px;bottom:2px}
+  .hl-in{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:12.5px}.hl-in input{font:inherit;width:70px;text-align:center;padding:5px 7px;border:1px solid #d5dce8;border-radius:8px}
   .cal td.d .lab-l{left:3px;top:3px}.cal td.d .lab-r{right:3px;bottom:3px}
   /* směna naplánovaná pod nepřítomností: jemná modrá linka dole */
   .cal td.hasshift{box-shadow:inset 0 -3px 0 rgba(37,99,168,.4)}
@@ -1026,18 +1026,27 @@ async function applyHalfOt(){
 const HOTLINE_FILL = '#5eead4';
 const hotShort = t => String(t||'').replace(/^0/,'').replace(/:00$/,'');   // 06:00 → 6, 14:30 → 14:30
 const selHasHotline = () => [...selMap()].some(([pid,days])=>{ const p=personById(pid); return p && [...days].some(ds=>(p.hotline||{})[ds]); });
+/* Čas hotline vždy 24h: bere „14", „1430", „14:30", „6.30" → „HH:MM"; jinak null. */
+function parseHot(v){
+  const m=String(v||'').trim().replace(/[.,h]/g,':').match(/^(\d{1,2})(?::?(\d{2}))?$/);
+  if(!m) return null;
+  const h=+m[1], mi=+(m[2]||0);
+  if(h>24 || mi>59 || (h===24 && mi)) return null;
+  return String(h%24).padStart(2,'0')+':'+String(mi).padStart(2,'0');
+}
 async function applyHotline(remove){
   if(section!=='maintenance') return;
   const m=selMap(); if(!m.size) return;
-  if(!remove && !(hotOd && hotDo)){ toast('U hotline vyplň od kolika i do kolika.','err'); return; }
+  const od=parseHot(hotOd), dobu=parseHot(hotDo);
+  if(!remove && !(od && dobu)){ toast('U hotline vyplň čas od i do ve 24h tvaru, např. 14:00 nebo 6:30.','err'); return; }
   busySel=true; render();
   try{
     for(const [pid,days] of m){
       if(!canEditPerson(pid)) continue;
-      const upd={}; [...days].forEach(ds=>{ upd['hotline.'+ds] = remove ? deleteField() : {od:hotOd, do:hotDo}; });
+      const upd={}; [...days].forEach(ds=>{ upd['hotline.'+ds] = remove ? deleteField() : {od, do:dobu}; });
       await updateDoc(doc(db,'people',pid), upd);
     }
-    toast(remove ? 'Hotline zrušena.' : `Hotline ${hotOd} – ${hotDo} zapsána.`,'ok'); sel=null; selNote='';
+    toast(remove ? 'Hotline zrušena.' : `Hotline ${od} – ${dobu} zapsána.`,'ok'); sel=null; selNote='';
   }catch(e){ toast('Nepodařilo se uložit: '+e.message,'err'); }
   busySel=false; render();
 }
@@ -1771,8 +1780,8 @@ function selBarView(){
       ${sh.map(s=>btn(`data-shift="${s.k}"`, s.fill, s.noLabel?T(s.name):(s.k+' · '+T(s.name)), T(s.name)+(s.hours?' ('+T(s.hours)+')':''))).join('')}
       ${section==='engineering'?btn('data-halfot="1"', '#fecaca', '½ směny navíc', '½ směny navíc — vždy se počítá jako přesčas (polovina směny daného dne, bez směny 4 h). Znovu kliknutím na stejné dny se zruší.'):''}</div>`:''}
     ${section==='maintenance'?`<div class="sb-row"><span class="sb-lbl">Hotline</span>
-      <label class="hl-in">od <input type="time" id="hl-od" value="${esc(hotOd)}"></label>
-      <label class="hl-in">do <input type="time" id="hl-do" value="${esc(hotDo)}"></label>
+      <label class="hl-in">od <input type="text" id="hl-od" value="${esc(hotOd)}" placeholder="14:00" maxlength="5" inputmode="numeric" autocomplete="off"></label>
+      <label class="hl-in">do <input type="text" id="hl-do" value="${esc(hotDo)}" placeholder="06:00" maxlength="5" inputmode="numeric" autocomplete="off"></label>
       <button class="sb-btn" id="hl-set" ${busySel?'disabled':''} title="Zapíše hotline mimo pracovní dobu do označených dnů (i víkendy a svátky)"><span class="sw" style="background:${HOTLINE_FILL}"></span> 📞 Zapsat hotline</button>
       ${selHasHotline()?`<button class="sb-btn" id="hl-del" ${busySel?'disabled':''}>Zrušit hotline</button>`:''}</div>`:''}
     ${onePerson ? rotRowView(p, from) : ''}
@@ -2205,6 +2214,8 @@ function wireApp(){
   document.querySelectorAll('[data-halfot]').forEach(b=>b.addEventListener('click',applyHalfOt));
   document.getElementById('hl-od')?.addEventListener('input',e=>{hotOd=e.target.value;});
   document.getElementById('hl-do')?.addEventListener('input',e=>{hotDo=e.target.value;});
+  ['hl-od','hl-do'].forEach(id=>document.getElementById(id)?.addEventListener('change',e=>{
+    const t=parseHot(e.target.value); if(t){ e.target.value=t; if(id==='hl-od') hotOd=t; else hotDo=t; } }));
   document.getElementById('hl-set')?.addEventListener('click',()=>applyHotline(false));
   document.getElementById('hl-del')?.addEventListener('click',()=>applyHotline(true));
   document.getElementById('sb-restore')?.addEventListener('click',restoreRhythm);
