@@ -281,6 +281,8 @@
     padding:2px 7px;font-size:12px;font-weight:700;cursor:pointer}
   .ireq-empty{padding:26px;text-align:center;color:var(--muted);font-size:12.5px}
   .ireq-pdftext{margin:0 12px 12px;font-size:11.5px}
+  .ana-rec{margin:16px 0 0}
+  .ana-rec>summary{cursor:pointer;font-size:13px;font-weight:700;margin-bottom:6px}
   .ireq-pdftext pre{max-height:210px;overflow:auto;background:#f6f7f9;border:1px solid var(--line);
     border-radius:6px;padding:9px;white-space:pre-wrap;font-size:11px;margin:6px 0 0}
   @media(max-width:900px){ .ireq-form{grid-template-columns:repeat(2,1fr)} }
@@ -635,7 +637,9 @@ let usersList=[];      // users (jen pro admina)
 const weekRange=()=>{ const d=new Date(new Date().toISOString().slice(0,10)+'T00:00:00Z'); const dow=(d.getUTCDay()+6)%7;
   const a=new Date(d); a.setUTCDate(d.getUTCDate()-dow); const b=new Date(a); b.setUTCDate(a.getUTCDate()+6);
   const f=x=>x.toISOString().slice(0,10); return {od:f(a),do:f(b)}; };
-let ana=Object.assign(weekRange(),{st:'doručeno',yr:String(new Date().getFullYear()),basis:'datum',scope:'all',recv:true});
+let ana=Object.assign(weekRange(),{st:'doručeno',yr:String(new Date().getFullYear()),basis:'datum',scope:'all',recv:true,recOpen:false});
+/* Rozbalení „Jednotlivé záznamy" v Analytice vydrží i po překreslení stránky. */
+document.addEventListener('toggle',e=>{ if(e.target.id==='ana-rec') ana.recOpen=e.target.open; },true);
 let tab='pozadavky', authReady=false, dataReady=false, fatalErr='';
 let sort={col:'created',dir:-1};
 const emptyCol=()=>({poradove:'',created:'',sklad:'',popis:'',mnozstvi:'',cena:'',total:'',celkem:'',dodavatel:'',vyrobce:'',objednavka:'',datum:'',zadal:'',schvalil:''});
@@ -1822,10 +1826,10 @@ function anaView(){
       <div><h3 style="margin:0 0 6px;font-size:13px">Po dnech</h3>
         <table><thead><tr><th>Den</th><th>Požadavků</th></tr></thead><tbody>${days.map(([k,n])=>`<tr><td>${esc(dateCz(k))}</td><td><b>${n}</b></td></tr>`).join('')}</tbody></table></div>
     </div>
-    <h3 style="margin:16px 0 6px;font-size:13px">Jednotlivé záznamy${ev.length>LIM?` <span class="muted">(prvních ${LIM} z ${ev.length})</span>`:''}</h3>
+    <details id="ana-rec" class="ana-rec" ${ana.recOpen?'open':''}><summary>Jednotlivé záznamy <span class="muted">(${ev.length>LIM?`prvních ${LIM} z ${ev.length}`:ev.length})</span></summary>
     <div class="tblwrap"><table><thead><tr><th>Datum</th><th>Kdo</th><th>Požadavek</th><th>Popis</th><th>Záznam v historii</th></tr></thead><tbody>
       ${ev.slice(0,LIM).map(e=>`<tr><td>${esc(dateCz(e.d))}</td><td>${esc(e.kdo)}</td><td><b>${esc(e.no)}</b></td><td style="white-space:normal;max-width:320px">${esc(String(e.popis).slice(0,90))}</td><td style="white-space:normal">${esc(e.txt)}</td></tr>`).join('')}
-    </tbody></table></div>`:'<p class="muted">V tomhle období žádný požadavek do tohoto stavu přepnutý nebyl.</p>'}
+    </tbody></table></div></details>`:'<p class="muted">V tomhle období žádný požadavek do tohoto stavu přepnutý nebyl.</p>'}
   </div></div>${anaCostView()}`;
 }
 /* Měsíční náklady podle čísel účtů (v EUR). Měsíc se určuje podle zvoleného data požadavku. */
