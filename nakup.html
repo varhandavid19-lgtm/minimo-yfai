@@ -2328,19 +2328,33 @@ async function offerNoFromFile(file){
 const poAskText = name => `Z PO „${name}“ se nepodařilo přečíst číslo nabídky a pole NABÍDKA je prázdné.\n\nOpiš ho prosím z PO:`;
 const offerAskText = name => `Číslo nabídky se z dokumentu „${name}“ nepodařilo přečíst (sken, Excel nebo neobvyklý formát).\n\nZadej ho prosím ručně:`;
 const poRetryInfo = () =>info('PO se neuložilo. Oprav číslo nabídky (pole NABÍDKA nebo dokument PO) a nahraj PO znovu.',{title:'PO neuloženo'});
+/* Rozepsané údaje z formuláře ulož do `editing` dřív, než ho překreslení smaže (Robert, 12/2026:
+   přidání přílohy mazalo vyplněná pole). Prázdná cena zůstane prázdná. */
+function keepForm(){
+  if(!editing) return;
+  const c=document.getElementById('e-cena'), noPrice=!!c && c.value==='';
+  collect(); if(noPrice) editing.cena='';
+}
+function renderKeepScroll(){   // okno požadavku po překreslení zůstane na stejném místě
+  const s=(document.querySelector('.modal .modalbody')||{}).scrollTop||0;
+  render();
+  const b=document.querySelector('.modal .modalbody'); if(b) b.scrollTop=s;
+}
 async function handleFiles(fileList,cat){
   const files=[...(fileList||[])].filter(Boolean); if(!files.length) return;
   cat=cat||'ostatni';
   if(!editing) return;
+  keepForm();
   if(cat==='po'){   // do PO jen standardní dokument (platí i pro nový požadavek)
     toast('Kontroluji PO…','ok');
     const bad=[]; for(const f of files) if(!await isStandardPo(f)) bad.push(f);
-    if(bad.length){ await info(poRejectText(bad),{title:'Nestandardní PO'}); for(const f of bad) files.splice(files.indexOf(f),1); }
-    if(!files.length){ render(); return; }
+    if(bad.length){ keepForm(); await info(poRejectText(bad),{title:'Nestandardní PO'}); for(const f of bad) files.splice(files.indexOf(f),1); }
+    if(!files.length){ keepForm(); renderKeepScroll(); return; }
   }
+  if(!editing) return;
   if(!editing._id){   // nový požadavek → fronta, nahraje se po založení
     for(const f of files){ if(f.size>MAX_FILE){ toast(`„${f.name}" je větší než 5 MB.`,'err'); continue; } pendingFiles.push({file:f,cat}); }
-    render(); return;
+    keepForm(); renderKeepScroll(); return;
   }
   const cur=rows.find(x=>x._id===editing._id)||editing;
   if(!canAttach(cur)){ toast('Na přidání přílohy nemáš právo.','err'); return; }
@@ -3508,7 +3522,7 @@ async function act(a,v,el,ev){
       await handleFiles(files, v||'ostatni');
       return;
     }
-    case 'unqueue-file':{ pendingFiles.splice(Number(v),1); break; }
+    case 'unqueue-file':{ keepForm(); pendingFiles.splice(Number(v),1); renderKeepScroll(); return; }
     case 'dl-file':{
       const f=(editing&&editing.files||[])[Number(v)]; if(!f) return;
       try{
