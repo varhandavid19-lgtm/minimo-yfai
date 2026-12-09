@@ -175,6 +175,11 @@
   .mgrgrid .mgr-drop .att-del{margin-left:auto;flex:0 0 auto}
   .mgrbtns{display:flex;gap:10px;align-items:center;padding:0 14px 14px;flex-wrap:wrap}
   .selcol{width:34px;text-align:center;cursor:default}
+  /* sloupec Schválit je zelený a popsaný, ať se nepletou dvě „vybrat vše" (Robert, 12/2026) */
+  .selcap{display:block;font-size:9.5px;font-weight:700;line-height:1.1;margin-top:3px;white-space:nowrap}
+  th.selcol.aprcol,td.selcol.aprcol{width:58px;background:#e4f6ea!important;border-left:2px solid #1f7a46;border-right:2px solid #1f7a46}
+  th.selcol.aprcol{color:#14532d;border-top:3px solid #1f7a46}
+  .selcol.aprcol input{accent-color:#1f7a46}
   .selcol input{width:17px;height:17px;cursor:pointer;margin:0}
   .selcol input:disabled{cursor:not-allowed;filter:grayscale(1);opacity:.45}
   .aprbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:8px 12px;background:#e9f7ee;border:1px solid #9fd6b2;border-radius:8px;font-size:13px}
@@ -1289,8 +1294,8 @@ function listView(){
     <div class="tbltop" id="tbltop"><div id="tbltop-inner"></div></div>
     <div class="tblwrap" id="tblwrap"><table>
       <thead><tr>
-        ${manage.on?`<th class="no-sort selcol" onclick="event.stopPropagation()" title="Vybrat vše (dle filtru)"><input type="checkbox" data-a="mgr-selall" ${allSelected?'checked':''}></th>`:''}
-        <th class="no-sort selcol aprcol" onclick="event.stopPropagation()" title="${canApr?'Zaškrtnout vše ke schválení (dle filtru)':esc(aprTip)}"><input type="checkbox" data-a="apr-selall" ${aprAll?'checked':''} ${(canApr&&aprVis.length)?'':'disabled'}></th>
+        ${manage.on?`<th class="no-sort selcol" onclick="event.stopPropagation()" title="Vybrat vše (dle filtru)"><input type="checkbox" data-a="mgr-selall" ${allSelected?'checked':''}><span class="selcap">Správa</span></th>`:''}
+        <th class="no-sort selcol aprcol" onclick="event.stopPropagation()" title="${canApr?'Zaškrtnout vše ke schválení (dle filtru)':esc(aprTip)}"><input type="checkbox" data-a="apr-selall" ${aprAll?'checked':''} ${(canApr&&aprVis.length)?'':'disabled'}><span class="selcap">✔ Schválit</span></th>
         ${th('status','Stav')}${th('poradove','Č. požadavku')}${th('created','Vytvořeno')}${th('sklad','Skladové č.')}${th('popis','Popis')}
         ${th('priorita','Priorita')}${th('mnozstvi','Množ.')}${th('cena','Cena / ks')}
         ${th('total','Cena celkem')}${th('celkem','Celkem EUR')}${th('dodavatel','Dodavatel')}${th('vyrobce','Výrobce')}${th('ucet','Účet')}${th('usek','Linka / stroj')}
