@@ -897,3 +897,4 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - Import požadavků: u každého řádku sloupec **Skladová položka** (checkbox) + MIN/MAX – zašedlé, po zaškrtnutí aktivní a povinné (MAX ≥ MIN); ukládá se newStock/min/max (IREQ_COLS `chk`/`stock`, sloupce stojí za Důvodem objednání, ireqValidate, ireqCreate).
 - Výběr Linky (formulář i import) překresluje přes `renderKeepScroll()` (zachová posun okna i vodorovný posun tabulky importu), ne holé `render()` – jinak obraz uskočí nahoru/doleva.
 - Okno Import požadavků je téměř přes celou obrazovku (šířka 100vw−28px, výška 100vh−48px, tabulka řádků max 62vh).
+- Import požadavků: při vodorovném posunu stojí vlevo zaškrtávátko, Skladové č. a Popis (position:sticky, pevné šířky 34/110/300 px – při změně pořadí prvních tří sloupců upravit i CSS `.ireq-tbl th:nth-child(1..3)`).

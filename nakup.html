@@ -284,6 +284,13 @@
   .ireq-tbl thead th{position:sticky;top:0;z-index:2}
   .ireq-tbl td{padding:4px 6px;vertical-align:middle}
   .ireq-tbl input,.ireq-tbl select{font-size:12px;padding:4px 6px;height:auto;border-radius:5px}
+  /* při posunu tabulky do strany zůstane vlevo: zaškrtávátko, Skladové č. a Popis */
+  .ireq-tbl th:nth-child(1),.ireq-tbl td:nth-child(1),.ireq-tbl th:nth-child(2),.ireq-tbl td:nth-child(2),.ireq-tbl th:nth-child(3),.ireq-tbl td:nth-child(3){position:sticky;background:#fff;z-index:1}
+  .ireq-tbl thead th:nth-child(-n+3){background:#16355f;z-index:4}
+  .ireq-tbl th:nth-child(1),.ireq-tbl td:nth-child(1){left:0;width:34px!important;min-width:34px!important;max-width:34px!important}
+  .ireq-tbl th:nth-child(2),.ireq-tbl td:nth-child(2){left:34px;width:110px!important;min-width:110px!important;max-width:110px!important}
+  .ireq-tbl th:nth-child(3),.ireq-tbl td:nth-child(3){left:144px;width:300px!important;min-width:300px!important;max-width:300px!important;box-shadow:3px 0 4px -2px rgba(0,0,0,.25)}
+  .ireq-tbl td:nth-child(3){white-space:normal;word-break:break-word}
   .ireq-tbl td.bad input,.ireq-tbl td.bad select{border-color:var(--red);background:#fdf1ef}
   .ireq-tbl td.bad{background:#fdf1ef}
   .ireq-tbl tr.badrow td:first-child{box-shadow:inset 4px 0 0 var(--red)}
