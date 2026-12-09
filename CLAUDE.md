@@ -884,3 +884,5 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - **Přílohy a rozepsaný požadavek** (Robert, 12/2026): přidání/odebrání přílohy překresluje okno, proto se nejdřív volá `keepForm()` (collect, prázdná cena zůstane prázdná) a `renderKeepScroll()`. Každé nové překreslení otevřeného formuláře musí nejdřív uložit pole.
 - **„🔎 Načti číslo"** (Robert, 12/2026): zelené tlačítko v dlaždici Nabídka (akce `offer-read`, jen kdo smí upravovat a u požadavků s nabídkou) — přečte číslo z už nahrané nabídky (`offerNoFromFile`), stejná pravidla jako při nahrání: nenajde-li, zeptá se; vyplněné a odlišné číslo se před přepsáním potvrdí; kontrola proti PO (`offerVsPo`).
 - Sloupec **Schválit** v tabulce požadavků je zelený a popsaný „✔ Schválit" (`.selcol.aprcol`), sloupec hromadné správy má popisek „Správa" — ať se nepletou dvě „vybrat vše".
+
+- **Správa BO** (nakup.html): tlačítko `💼 Správa BO` v liště (vpravo od Dodavatelé) otevře záložku `tab==='bo'` → `boView()`. Zatím jen placeholder, obsah doplní uživatel později.
