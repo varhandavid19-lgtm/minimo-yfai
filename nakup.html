@@ -1214,7 +1214,9 @@ function roleNotice(){
   if(me.role==='schvalovatel') return `<div class="notice">Otevři požadavek a odklikni <b>Schválit</b> nebo <b>Zamítnout</b>. Stačí schválení jednoho ze schvalovatelů — schválit můžeš i požadavek bez ceny. Ostatní údaje upravuje sklad.</div>`;
   return `<div class="notice">Zakládáš požadavky a sleduješ jejich stav. Cenu vyplň, jen když ji znáš. Odeslaný požadavek už neupravíš — změnu napiš skladu.</div>`;
 }
+const scopedRows=()=>rows.filter(x=>!!x.bo===(tab==='bo'));   // Správa BO a běžné požadavky se nemíchají (ani v počtech)
 function listView(){
+  const rows=scopedRows();
   const rr=visibleRows();
   const allSelected = rr.length>0 && rr.every(r=>mgrSel.has(r._id));   // „vybrat vše" dle aktuálního filtru
   // hromadné schválení: jen Approver / Warehouse Admin / Super Admin (P().approve), ostatním šedé
