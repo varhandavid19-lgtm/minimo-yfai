@@ -3277,13 +3277,13 @@ function bind(){
   [['a-st','st'],['a-od','od'],['a-do','do'],['a-yr','yr'],['a-basis','basis'],['a-scope','scope']].forEach(([id,k])=>{const el=document.getElementById(id);if(el)el.onchange=()=>{ana[k]=el.value;render();};});
   const m=document.getElementById('f-mine');if(m)m.onchange=()=>{filters.mine=m.checked;render();};
   ['e-cena','e-mnozstvi'].forEach(id=>{const el=document.getElementById(id);if(el){el.oninput=recalc;el.onchange=recalc;}});
-  const mena=document.getElementById('e-mena');if(mena)mena.onchange=()=>{collect();render();};  // změna měny překreslí (přepočet EUR)
-  const tx=document.getElementById('e-txt');if(tx)tx.onchange=()=>{collect();editing.sklad=tx.checked?'TXT':(editing.sklad==='TXT'?'':editing.sklad);render();};
+  const mena=document.getElementById('e-mena');if(mena)mena.onchange=()=>{collect();renderKeepScroll();};  // změna měny překreslí (přepočet EUR)
+  const tx=document.getElementById('e-txt');if(tx)tx.onchange=()=>{collect();editing.sklad=tx.checked?'TXT':(editing.sklad==='TXT'?'':editing.sklad);renderKeepScroll();};
   document.querySelectorAll('[data-draft]').forEach(el=>{const h=()=>{drafts[el.dataset.draft]=el.value;};el.oninput=h;el.onchange=h;});
   // políčka panelu Správa požadavků — drží se ve stavu, aby přežila překreslení (živá data z Firestore)
   document.querySelectorAll('[data-mg]').forEach(el=>{const h=()=>{mgr[el.dataset.mg]=el.value;};el.oninput=h;el.onchange=h;});
   const us=document.getElementById('e-usek');if(us)us.onchange=()=>{collect();editing.stroj='';renderKeepScroll();};
-  const ns=document.getElementById('e-newstock');if(ns)ns.onchange=()=>{collect();render();};
+  const ns=document.getElementById('e-newstock');if(ns)ns.onchange=()=>{collect();renderKeepScroll();};
   const lp=document.getElementById('lg-pass');if(lp)lp.onkeydown=e=>{if(e.key==='Enter')act('login');};
   if(qrOpen) startQr();
   syncTopScroll();
