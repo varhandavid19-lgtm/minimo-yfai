@@ -1618,9 +1618,9 @@ function modalView(){
       ${wrap('priorita',`<select id="e-priorita">${PRIORITIES.map(p=>`<option ${r.priorita===p.k?'selected':''}>${p.k}</option>`).join('')}</select>`)}
       ${wrapL('popis','Popis položky',`<textarea id="e-popis" rows="2" placeholder="Stručně co to je (např. lineární vedení 20 mm)">${esc(r.popis)}</textarea>`,'span4',false)}
       ${wrapL('duvod','Důvod objednání',`<textarea id="e-duvod" rows="2" placeholder="Proč to objednáváme (např. výměna po havárii na Slush02)">${esc(r.duvod)}</textarea>`,'span4',true)}
-      ${wrap('mnozstvi',`<div class="inline"><input id="e-mnozstvi" type="number" min="0" step="0.01" value="${esc(r.mnozstvi)}"><select id="e-jednotka" style="max-width:80px">${['ks','m','kg'].map(u=>`<option ${(r.jednotka||'ks')===u?'selected':''}>${u}</option>`).join('')}</select></div>`)}
-      ${wrapL('cena','Cena / ks (pokud ji známe)',`<div class="inline"><input id="e-cena" type="number" min="0" step="0.01" value="${esc(r.cena)}" placeholder="Neznám"><select id="e-mena" style="max-width:80px">${['CZK','EUR','USD'].map(m=>`<option ${r.mena===m?'selected':''}>${m}</option>`).join('')}</select></div>`)}
-      <div class="f"><label>Cena celkem</label><div class="calc" id="c-total">${num(total(r))} ${esc(r.mena)}</div></div>
+      ${r.bo?'':wrap('mnozstvi',`<div class="inline"><input id="e-mnozstvi" type="number" min="0" step="0.01" value="${esc(r.mnozstvi)}"><select id="e-jednotka" style="max-width:80px">${['ks','m','kg'].map(u=>`<option ${(r.jednotka||'ks')===u?'selected':''}>${u}</option>`).join('')}</select></div>`)}
+      ${wrapL('cena',r.bo?'Výše budgetu':'Cena / ks (pokud ji známe)',`<div class="inline"><input id="e-cena" type="number" min="0" step="0.01" value="${esc(r.cena)}" placeholder="${r.bo?'částka budgetu':'Neznám'}"><select id="e-mena" style="max-width:80px">${['CZK','EUR','USD'].map(m=>`<option ${r.mena===m?'selected':''}>${m}</option>`).join('')}</select></div>`,r.bo?'span2':'')}
+      ${r.bo?'':`<div class="f"><label>Cena celkem</label><div class="calc" id="c-total">${num(total(r))} ${esc(r.mena)}</div></div>`}
       ${r.mena!=='EUR'?`<div class="f"><label>Přepočet na EUR</label><div class="calc" id="c-eur">${num(totalEur(r))} €</div></div>`:''}
       ${wrapL('dodavatel','Dodavatel',`<input id="e-dodavatel" list="dodav-list" value="${esc(r.dodavatel)}" placeholder="nepovinné — u koho objednáváme"><datalist id="dodav-list">${dodavatele.map(m=>`<option value="${esc(m)}"></option>`).join('')}</datalist>`)}
       ${r.bo?'':wrapL('vyrobce','Výrobce',`<input id="e-vyrobce" list="vyrobci-list" value="${esc(r.vyrobce)}" placeholder="nepovinné — Hasco, Engel, Wera…"><datalist id="vyrobci-list">${vyrobci.map(m=>`<option value="${esc(m)}"></option>`).join('')}</datalist>`)}
@@ -2126,6 +2126,7 @@ function validate(){
 }
 const AUTO_FROM=['nový','poptáno'];
 function applyAutoStatus(row,oldStatus,touched){
+  if(row.bo) return null;   // BO se po doplnění budgetu samy neposouvají
   if(row.approvedBy||touched) return null;
   if((Number(row.cena)||0)>0 && AUTO_FROM.includes(row.status)){ row.status='ve schvalování'; return `stav ${oldStatus} → ve schvalování (automaticky po doplnění ceny)`; }
   return null;
