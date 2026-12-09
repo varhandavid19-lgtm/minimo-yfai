@@ -560,6 +560,9 @@ const STATUSES = [
   {k:'doručeno',       label:'doručeno',          cls:'b-green'},
   {k:'zamítnuto',      label:'zamítnuto',         cls:'b-grey'}
 ];
+/* Správa BO: jen stavy nový / PO ve schvalování / PO odesláno (případný jiný stávající stav zůstane vybratelný). */
+const BO_ST=['nový','ve schvalování','odesláno'];
+const stList=(bo=tab==='bo',cur)=>bo?STATUSES.filter(s=>BO_ST.includes(s.k)||s.k===cur):STATUSES;
 const statusLabel = k => { const d=STATUSES.find(s=>s.k===k); return d?(d.label||d.k):(k||''); };
 const PRIORITIES = [
   {k:'kritická',cls:'b-red'},{k:'vysoká',cls:'b-amber'},{k:'běžná',cls:'b-blue'},{k:'nízká',cls:'b-grey'}
@@ -1282,7 +1285,7 @@ function listView(){
       ${(n=>n?`<button class="stchip grp ${filters.grp==='nodate'?'on':''}" data-a="flt-grp" data-v="nodate" style="border-color:#c0392b;color:#c0392b;font-weight:700" title="PO odesláno před více než ${PO_CONFIRM_DAYS} pracovními dny a sloupec Dodání je prázdný"><i style="background:#c0392b"></i>⚠ ${T('Chybí termín dodání')} (${n})</button>`:'')(rows.filter(r=>{ const s=poDateState(r); return s&&s.late; }).length)}
       <button class="stchip grp ${filters.grp==='overdue'?'on':''}" data-a="flt-grp" data-v="overdue" style="border-color:#c0392b;color:#c0392b" title="Požadavky ve stavu PO odesláno, jejichž termín dodání (sloupec Dodání) už uplynul"><i style="background:#f8d2ce;border:1px solid #c0392b"></i>⏰ ${T('Po termínu dodání')} (${rows.filter(isOverdue).length})</button>
       <span class="lg-sep"></span>
-      ${STATUSES.map(x=>`<button class="stchip ${filters.status===x.k?'on':''}" data-a="flt-status" data-v="${x.k}" title="Filtrovat stav ${esc(x.label||x.k)}"><i style="background:${ROW_TINT[x.k]}"></i>${esc(x.label||x.k)} (${rows.filter(r=>r.status===x.k).length})</button>`).join('')}
+      ${stList().map(x=>`<button class="stchip ${filters.status===x.k?'on':''}" data-a="flt-status" data-v="${x.k}" title="Filtrovat stav ${esc(x.label||x.k)}"><i style="background:${ROW_TINT[x.k]}"></i>${esc(x.label||x.k)} (${rows.filter(r=>r.status===x.k).length})</button>`).join('')}
     </div>
     <div class="filters">
       <input class="grow" id="f-q" placeholder="Hledat v popisu, skladovém čísle, výrobci…" value="${esc(filters.q)}">
@@ -1311,7 +1314,7 @@ function listView(){
       <tr class="colf">
         ${manage.on?'<th></th>':''}
         <th class="aprcol"></th>
-        <th data-col="status"><select data-cfsel="status"><option value="">Vše</option>${STATUSES.map(s=>`<option value="${esc(s.k)}" ${filters.status===s.k?'selected':''}>${esc(s.label||s.k)}</option>`).join('')}</select></th>
+        <th data-col="status"><select data-cfsel="status"><option value="">Vše</option>${stList().map(s=>`<option value="${esc(s.k)}" ${filters.status===s.k?'selected':''}>${esc(s.label||s.k)}</option>`).join('')}</select></th>
         <th data-col="poradove"><input data-cf="poradove" value="${esc(filters.col.poradove)}"></th>
         <th data-col="created"><input data-cf="created" value="${esc(filters.col.created)}"></th>
         <th data-col="sklad"><input data-cf="sklad" value="${esc(filters.col.sklad)}"></th>
@@ -1426,7 +1429,7 @@ function mgrPanel(){
     <h2>⚙ Správa požadavků <span class="right">vybráno: ${n}</span></h2>
     <div class="mgrhint">Vyplň jen políčka, která chceš změnit — <b>prázdná se ignorují</b> a u vybraných řádků zůstanou beze změny. Zaškrtni řádky v tabulce a dej <b>Použít na vybrané</b>.</div>${mixNote}
     <div class="mgrgrid">
-      <div class="mgrpair"><label>Req no.<input id="m-reqno" data-mg="reqNo" value="${esc(mgr.reqNo)}" placeholder="číslo requestu"></label><label>Stav<select id="m-status" data-mg="status"><option value="">— neměnit —</option>${STATUSES.map(s=>`<option value="${esc(s.k)}" ${mgr.status===s.k?'selected':''}>${esc(s.label||s.k)}</option>`).join('')}</select></label></div>
+      <div class="mgrpair"><label>Req no.<input id="m-reqno" data-mg="reqNo" value="${esc(mgr.reqNo)}" placeholder="číslo requestu"></label><label>Stav<select id="m-status" data-mg="status"><option value="">— neměnit —</option>${stList().map(s=>`<option value="${esc(s.k)}" ${mgr.status===s.k?'selected':''}>${esc(s.label||s.k)}</option>`).join('')}</select></label></div>
       <div class="mgrpair"><div class="mgrf">Order no.<div class="inline"><input id="m-orderno" data-mg="orderNo" value="${esc(mgr.orderNo)}" placeholder="číslo objednávky">${mgrFileBtn('po')}</div>${mgrFileChip('po')}</div><label>Datum přijetí<input id="m-date" type="date" data-mg="recvDate" value="${esc(mgr.recvDate)}"></label></div>
       <div></div>
       <div class="mgrpair"><label>DSSI item<input id="m-dssi" ${oldDis} data-mg="dssiItem" value="${esc(mgr.dssiItem)}" placeholder="DSSI item"></label><label>RFQ no.<input id="m-rfqno" data-mg="rfqNo" value="${esc(mgr.rfqNo)}" placeholder="číslo poptávky"></label></div>
@@ -1609,7 +1612,7 @@ function modalView(){
         </div>${errs.sklad?`<span class="err">${esc(errs.sklad)}</span>`:''}</div>
       ${statusLocked
         ? `<div class="f span2"><label>Stav schvalování</label><div class="ro">${esc(isNew?'nový':statusLabel(r.status||'nový'))}</div><div id="auto-hint" class="autohint grey">${isNew?'Nový požadavek se vždy založí ve stavu „nový". Stav pak mění ručně jen sklad nebo admin.':'Stav mění ručně jen sklad nebo admin — doplnění ceny stav automaticky nezmění.'}</div></div>`
-        : wrap('status',`<select id="e-status">${STATUSES.map(s=>`<option value="${esc(s.k)}" ${r.status===s.k?'selected':''}>${esc(s.label||s.k)}</option>`).join('')}</select>`)}
+        : wrap('status',`<select id="e-status">${stList(r.bo,r.status).map(s=>`<option value="${esc(s.k)}" ${r.status===s.k?'selected':''}>${esc(s.label||s.k)}</option>`).join('')}</select>`)}
       ${r.bo?`<div class="f span2"><label>Druh požadavku</label><div class="ro">💼 Budgetová objednávka<input id="e-typ" type="hidden" value="Budgetová objednávka"></div></div>`:wrapL('typ','Druh požadavku',`<select id="e-typ">${TYPES.map(t=>`<option ${(r.typ||'Nový požadavek')===t?'selected':''}>${esc(t)}</option>`).join('')}</select>`,'span2')}
       <div class="f"><label>Pořadové číslo</label><div class="ro">${isNew?`<span class="muted">přidělí se po uložení${r.bo?' (BO-rok-9000)':''}</span>`:esc(r.poradove)}</div></div>
       ${wrap('priorita',`<select id="e-priorita">${PRIORITIES.map(p=>`<option ${r.priorita===p.k?'selected':''}>${p.k}</option>`).join('')}</select>`)}
