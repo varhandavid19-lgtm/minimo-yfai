@@ -893,3 +893,4 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - Formulář BO nemá Skladové číslo (TXT), Výrobce, Linku, Stroj ani „Založit jako novou skladovou položku“ (`r.bo?'':…` v modalView, validate je přeskakuje); Stav/Druh/Pořadové č./Priorita jsou v jedné řadě.
 - BO: místo Množství a Cena/ks je jedno pole **Výše budgetu** (ukládá se do `cena`, množství 1; z ní se později budou odečítat dodávky). U BO se nepočítá automatický posun stavu po doplnění ceny.
 - U BO je **Dodavatel povinný** (validate + hvězdička ve formuláři).
+- BO nemají nic ze schvalování: v seznamu nejsou sloupce Schválit/Schválil, lišta hromadného schválení ani filtry Doplnit datum dodání / Po termínu dodání; ve formuláři chybí Schválit/Zamítnout (`tab==='bo'` / `r.bo`).

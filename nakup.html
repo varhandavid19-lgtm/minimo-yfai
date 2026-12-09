@@ -1275,15 +1275,15 @@ function listView(){
   ${(manage.on&&P().edit)?mgrPanel():''}
   <div class="panel">
     <h2>${T('Přehled požadavků')} <span class="right">${rr.length} ${T('z')} ${rows.length} ${T('záznamů')}</span></h2>
-    ${(canApr&&aprSel.size)?`<div class="aprbar"><span>Zaškrtnuto ke schválení: <b>${aprSel.size}</b></span><button class="btn-ok" data-a="apr-bulk">✔ Schválit vybrané (${aprSel.size})</button><button class="btn-ghost" data-a="apr-clear">Zrušit výběr</button></div>`:''}
+    ${(canApr&&aprSel.size&&tab!=='bo')?`<div class="aprbar"><span>Zaškrtnuto ke schválení: <b>${aprSel.size}</b></span><button class="btn-ok" data-a="apr-bulk">✔ Schválit vybrané (${aprSel.size})</button><button class="btn-ghost" data-a="apr-clear">Zrušit výběr</button></div>`:''}
     <div class="legend">
       <span class="lg-h">Filtr stavu:</span>
       <button class="stchip grp ${(!filters.grp&&!filters.status)?'on':''}" data-a="flt-all" title="Zobrazit všechny">${T('Vše')} (${rows.length})</button>
       <button class="stchip grp ${filters.grp==='open'?'on':''}" data-a="flt-grp" data-v="open"><i style="background:#e7eefb"></i>${T('Otevřené požadavky')} (${openCount})</button>
       <button class="stchip grp ${filters.grp==='closed'?'on':''}" data-a="flt-grp" data-v="closed"><i style="background:#eef1f5"></i>${T('Uzavřené požadavky')} (${closedCount})</button>
-      <button class="stchip grp ${filters.grp==='todate'?'on':''}" data-a="flt-grp" data-v="todate" title="PO odesláno a sloupec Dodání je prázdný"><i style="background:#fff;border:1px solid #c0392b"></i>${T('Doplnit datum dodání')} (${rows.filter(r=>poDateState(r)).length})</button>
+      ${tab==='bo'?'':`<button class="stchip grp ${filters.grp==='todate'?'on':''}" data-a="flt-grp" data-v="todate" title="PO odesláno a sloupec Dodání je prázdný"><i style="background:#fff;border:1px solid #c0392b"></i>${T('Doplnit datum dodání')} (${rows.filter(r=>poDateState(r)).length})</button>
       ${(n=>n?`<button class="stchip grp ${filters.grp==='nodate'?'on':''}" data-a="flt-grp" data-v="nodate" style="border-color:#c0392b;color:#c0392b;font-weight:700" title="PO odesláno před více než ${PO_CONFIRM_DAYS} pracovními dny a sloupec Dodání je prázdný"><i style="background:#c0392b"></i>⚠ ${T('Chybí termín dodání')} (${n})</button>`:'')(rows.filter(r=>{ const s=poDateState(r); return s&&s.late; }).length)}
-      <button class="stchip grp ${filters.grp==='overdue'?'on':''}" data-a="flt-grp" data-v="overdue" style="border-color:#c0392b;color:#c0392b" title="Požadavky ve stavu PO odesláno, jejichž termín dodání (sloupec Dodání) už uplynul"><i style="background:#f8d2ce;border:1px solid #c0392b"></i>⏰ ${T('Po termínu dodání')} (${rows.filter(isOverdue).length})</button>
+      <button class="stchip grp ${filters.grp==='overdue'?'on':''}" data-a="flt-grp" data-v="overdue" style="border-color:#c0392b;color:#c0392b" title="Požadavky ve stavu PO odesláno, jejichž termín dodání (sloupec Dodání) už uplynul"><i style="background:#f8d2ce;border:1px solid #c0392b"></i>⏰ ${T('Po termínu dodání')} (${rows.filter(isOverdue).length})</button>`}
       <span class="lg-sep"></span>
       ${stList().map(x=>`<button class="stchip ${filters.status===x.k?'on':''}" data-a="flt-status" data-v="${x.k}" title="Filtrovat stav ${esc(x.label||x.k)}"><i style="background:${ROW_TINT[x.k]}"></i>${esc(x.label||x.k)} (${rows.filter(r=>r.status===x.k).length})</button>`).join('')}
     </div>
@@ -1304,16 +1304,16 @@ function listView(){
     <div class="tblwrap" id="tblwrap"><table>
       <thead><tr>
         ${manage.on?`<th class="no-sort selcol" onclick="event.stopPropagation()" title="Vybrat vše (dle filtru)"><input type="checkbox" data-a="mgr-selall" ${allSelected?'checked':''}><span class="selcap">Správa</span></th>`:''}
-        <th class="no-sort selcol aprcol" onclick="event.stopPropagation()" title="${canApr?'Zaškrtnout vše ke schválení (dle filtru)':esc(aprTip)}"><input type="checkbox" data-a="apr-selall" ${aprAll?'checked':''} ${(canApr&&aprVis.length)?'':'disabled'}><span class="selcap">✔ Schv.</span></th>
+        ${tab==='bo'?'':`<th class="no-sort selcol aprcol" onclick="event.stopPropagation()" title="${canApr?'Zaškrtnout vše ke schválení (dle filtru)':esc(aprTip)}"><input type="checkbox" data-a="apr-selall" ${aprAll?'checked':''} ${(canApr&&aprVis.length)?'':'disabled'}><span class="selcap">✔ Schv.</span></th>`}
         ${th('status','Stav')}${th('poradove','Č. požadavku')}${th('created','Vytvořeno')}${th('sklad','Skladové č.')}${th('popis','Popis')}
         ${th('priorita','Priorita')}${th('mnozstvi','Množ.')}${th('cena','Cena / ks')}
         ${th('total','Cena celkem')}${th('celkem','Celkem EUR')}${th('dodavatel','Dodavatel')}${th('vyrobce','Výrobce')}${th('ucet','Účet')}${th('usek','Linka / stroj')}
         ${th('datum','Dodání')}<th class="no-sort" data-col="objednavka">Objednávka</th><th class="no-sort" data-col="prijato">Přijato</th><th class="no-sort" data-col="minmax">MIN/MAX</th><th class="no-sort" data-col="odkaz">Odkaz</th>
-        ${th('authorName','Zadal')}${th('approvedBy','Schválil')}<th class="no-sort" data-col="vymaz">Výmaz řádku</th>
+        ${th('authorName','Zadal')}${tab==='bo'?'':th('approvedBy','Schválil')}<th class="no-sort" data-col="vymaz">Výmaz řádku</th>
       </tr>
       <tr class="colf">
         ${manage.on?'<th></th>':''}
-        <th class="aprcol"></th>
+        ${tab==='bo'?'':'<th class="aprcol"></th>'}
         <th data-col="status"><select data-cfsel="status"><option value="">Vše</option>${stList().map(s=>`<option value="${esc(s.k)}" ${filters.status===s.k?'selected':''}>${esc(s.label||s.k)}</option>`).join('')}</select></th>
         <th data-col="poradove"><input data-cf="poradove" value="${esc(filters.col.poradove)}"></th>
         <th data-col="created"><input data-cf="created" value="${esc(filters.col.created)}"></th>
@@ -1332,7 +1332,7 @@ function listView(){
         <th data-col="objednavka"><input data-cf="objednavka" value="${esc(filters.col.objednavka)}"></th>
         <th data-col="prijato"></th><th data-col="minmax"></th><th data-col="odkaz"></th>
         <th data-col="authorName"><input data-cf="zadal" value="${esc(filters.col.zadal)}"></th>
-        <th data-col="approvedBy"><input data-cf="schvalil" value="${esc(filters.col.schvalil)}"></th>
+        ${tab==='bo'?'':`<th data-col="approvedBy"><input data-cf="schvalil" value="${esc(filters.col.schvalil)}"></th>`}
         <th data-col="vymaz"></th>
       </tr></thead>
       <tbody>
@@ -1344,7 +1344,7 @@ function listView(){
         const crit=r.priorita==='kritická'&&!['doručeno','zamítnuto'].includes(r.status);
         return `<tr class="${crit?'crit':''} ${manage.on&&mgrSel.has(r._id)?'rowsel':''} ${pickedReq===r._id?'picked':''}" style="--row:${ROW_TINT[r.status]||'#fff'};cursor:pointer" data-a="row-pick" data-v="${r._id}" title="Klikni pro označení, dalším klikem otevřeš detail">
           ${manage.on?`<td class="selcol" data-label="Vybrat" onclick="event.stopPropagation()"><input type="checkbox" data-a="mgr-selrow" data-v="${r._id}" ${mgrSel.has(r._id)?'checked':''}></td>`:''}
-          <td class="selcol aprcol" data-label="Schválit" onclick="event.stopPropagation()" title="${canApr&&!canApproveRow(r)?(r.approvedBy?'Už schválil '+esc(r.approvedBy):'Zamítnutý požadavek nelze schválit'):esc(aprTip)}"><input type="checkbox" data-a="apr-selrow" data-v="${r._id}" ${aprSel.has(r._id)?'checked':''} ${(canApr&&canApproveRow(r))?'':'disabled'}></td>
+          ${tab==='bo'?'':`<td class="selcol aprcol" data-label="Schválit" onclick="event.stopPropagation()" title="${canApr&&!canApproveRow(r)?(r.approvedBy?'Už schválil '+esc(r.approvedBy):'Zamítnutý požadavek nelze schválit'):esc(aprTip)}"><input type="checkbox" data-a="apr-selrow" data-v="${r._id}" ${aprSel.has(r._id)?'checked':''} ${(canApr&&canApproveRow(r))?'':'disabled'}></td>`}
           <td data-col="status" data-label="Stav">${badge(r.status,STATUSES)}</td>
           <td data-col="poradove" data-label="Č. požadavku"><b>${esc(r.poradove||'—')}</b></td>
           <td data-col="created" class="hide-mobile" data-label="Vytvořeno">${esc(dateCz(r.created))}</td>
@@ -1365,7 +1365,7 @@ function listView(){
           <td data-col="minmax" class="num hide-mobile ${(Number(r.min)||0)>0&&(Number(r.mnozstvi)||0)<Number(r.min)?'stock-warn':''}" data-label="MIN/MAX">${(r.min||r.max)?`${r.min||0} / ${r.max||0}`:'<span class="muted">—</span>'}</td>
           <td data-col="odkaz" class="hide-mobile" data-label="Odkaz">${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">↗ odkaz</a>`:''}${(r.files&&r.files.length)?`${r.url?'<br>':''}<span class="clip" title="Přílohy: ${r.files.length}">📎 ${r.files.length}</span>`:''}${(!r.url&&!(r.files&&r.files.length))?'<span class="muted">—</span>':''}</td>
           <td data-col="authorName" class="hide-mobile" data-label="Zadal">${esc(r.authorName||'—')}</td>
-          <td data-col="approvedBy" class="hide-mobile" data-label="Schválil">${r.approvedBy?`<span class="badge b-green">✔ ${esc(r.approvedBy)}</span><div class="muted" style="font-size:10px">${esc(dateCz(r.approvedAt)||'')}</div>`:'<span class="muted">—</span>'}</td>
+          ${tab==='bo'?'':`<td data-col="approvedBy" class="hide-mobile" data-label="Schválil">${r.approvedBy?`<span class="badge b-green">✔ ${esc(r.approvedBy)}</span><div class="muted" style="font-size:10px">${esc(dateCz(r.approvedAt)||'')}</div>`:'<span class="muted">—</span>'}</td>`}
           <td data-col="vymaz" class="hide-mobile" data-label="Výmaz řádku"><button class="rowbtn no" data-a="del" data-v="${r._id}" ${r.status==='doručeno'?'disabled title="Doručený požadavek nelze smazat (ochrana proti omylu)"':(P().del?'':'disabled title="Mazat požadavky může jen skladník/admin"')}>Smazat</button></td>
         </tr>`;}).join('')
       :`<tr><td colspan="${manage.on?24:23}" class="empty">Žádné požadavky neodpovídají filtru.</td></tr>`}
@@ -1765,7 +1765,7 @@ function modalView(){
       ${footMsg?`<span class="msg">${esc(footMsg)}</span>`:(ed?`<span class="muted">Pole s <span style="color:#c0392b">*</span> jsou povinná.</span>`:'')}
       <div class="r">
         ${(!isNew&&P().edit&&needsPoptat(r))?`<button class="btn-ghost" data-a="poptat" data-v="${r._id}">Poptat</button>`:''}
-        ${(!isNew&&P().approve&&!r.approvedBy&&r.status!=='zamítnuto')?`<button class="btn-danger" data-a="reject" data-v="${r._id}">✕ Zamítnout</button><button class="btn-ok" data-a="approve" data-v="${r._id}">✔ Schválit za sebe</button>`:''}
+        ${(!isNew&&!r.bo&&P().approve&&!r.approvedBy&&r.status!=='zamítnuto')?`<button class="btn-danger" data-a="reject" data-v="${r._id}">✕ Zamítnout</button><button class="btn-ok" data-a="approve" data-v="${r._id}">✔ Schválit za sebe</button>`:''}
         ${(!isNew&&!isNakupRO())?`<button class="btn-ghost" data-a="dup" data-v="${r._id}">Kopie</button>`:''}
         ${(!isNew&&P().del&&r.status!=='doručeno')?`<button class="btn-danger" data-a="del" data-v="${r._id}">Smazat</button>`:''}
         <button class="btn-ghost" data-a="close">${ed?'Zrušit':'Zavřít'}</button>
