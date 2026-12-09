@@ -1123,7 +1123,7 @@ function loginView(){
 
 /* ---------- shell ---------- */
 /* Správa BO (budgetové objednávky) – zatím jen připravená záložka. */
-function boView(){ return '<div class="notice" style="margin:24px auto;max-width:640px;text-align:center"><b>💼 Správa budgetových objednávek (BO)</b><br>Tato část se připravuje.<br><button class="btn-ghost" style="margin-top:12px" data-a="tab" data-v="pozadavky">← Zpět na požadavky</button></div>'; }
+function boView(){ return listView(); }
 function shell(){
   const uh = window.uheaderHTML ? window.uheaderHTML({module:'Nákupní požadavky',cur:'nakup',user:esc(me.name),email:esc(me.email),level:esc(me.team+' · '+P().label),logoutAttr:'data-a="logout"',modules:allowedMods(me&&me.modules,(me&&me.level)||'basic'),email:esc(me.email),mods:(me&&me.modules)||{},positions:(me&&me.positions)||[]}) : '';
   return `
@@ -1146,7 +1146,7 @@ function shell(){
 
 /* ---------- seznam ---------- */
 function visibleRows(){
-  let r=rows.slice();
+  let r=rows.filter(x=>!!x.bo===(tab==='bo'));   // BO se evidují zvlášť (záložka Správa BO)
   if(filters.mine) r=r.filter(x=>x.author===me.uid);
   if(filters.grp==='open') r=r.filter(x=>!['doručeno','zamítnuto'].includes(x.status));
   else if(filters.grp==='closed') r=r.filter(x=>['doručeno','zamítnuto'].includes(x.status));
@@ -1265,7 +1265,7 @@ function listView(){
     ${card('Hodnota požadavků',num(sumEur,0)+' €',T('za období, bez zamítnutých · kurz ')+num(cfg.rates.CZK,2)+' CZK/EUR','#6b46c1')}
   </div>
   ${roleNotice()}
-  ${isNakupRO()?'<div class="notice">👁️ Tento modul máte <b>jen pro čtení</b> – požadavky vidíte, ale nemůžete je zakládat ani upravovat.</div><div class="newbar"><button class="btn-manage" data-a="tab" data-v="dodavatele">🔎 Dodavatelé</button></div>':`<div class="newbar"><button class="btn-new" data-a="new">+ Nový požadavek</button><button class="btn-imp" data-a="ireq-open" title="Nahraj nabídku a založ z ní víc požadavků najednou">+ Import požadavků</button>${P().edit?`<button class="btn-manage ${manage.on?'on':''}" data-a="toggle-manage" title="Hromadné doplňování údajů a změna stavu">⚙ Správa požadavků</button><label class="btn-manage" id="import-drop" style="cursor:pointer" title="Import podlimitních položek z Maxima — klikni a vyber Excel, nebo sem přetáhni soubor">📥 Import z Maxima<input type="file" data-a="import-file" accept=".xlsx,.xls" hidden></label>`:''}<button class="btn-manage ${colPanel?'on':''}" data-a="toggle-cols" title="Vyber, které sloupce zobrazit, a jejich šířku">🧩 Sloupce</button><button class="btn-manage" data-a="tab" data-v="dodavatele" title="Kde poptat díl nebo materiál — hledání ve Supplier listu z QAD">🔎 Dodavatelé</button><button class="btn-manage" data-a="tab" data-v="bo" title="Správa budgetových objednávek">💼 Správa BO</button></div>`}
+  ${tab==='bo'?`<div class="newbar">${isNakupRO()?'':'<button class="btn-new" data-a="new-bo">+ Založit novou BO</button>'}<span class="muted">💼 Budgetové objednávky mají vlastní číslování <b>BO-rok-001</b> a nejsou v seznamu běžných požadavků.</span></div>`:isNakupRO()?'<div class="notice">👁️ Tento modul máte <b>jen pro čtení</b> – požadavky vidíte, ale nemůžete je zakládat ani upravovat.</div><div class="newbar"><button class="btn-manage" data-a="tab" data-v="dodavatele">🔎 Dodavatelé</button></div>':`<div class="newbar"><button class="btn-new" data-a="new">+ Nový požadavek</button><button class="btn-imp" data-a="ireq-open" title="Nahraj nabídku a založ z ní víc požadavků najednou">+ Import požadavků</button>${P().edit?`<button class="btn-manage ${manage.on?'on':''}" data-a="toggle-manage" title="Hromadné doplňování údajů a změna stavu">⚙ Správa požadavků</button><label class="btn-manage" id="import-drop" style="cursor:pointer" title="Import podlimitních položek z Maxima — klikni a vyber Excel, nebo sem přetáhni soubor">📥 Import z Maxima<input type="file" data-a="import-file" accept=".xlsx,.xls" hidden></label>`:''}<button class="btn-manage ${colPanel?'on':''}" data-a="toggle-cols" title="Vyber, které sloupce zobrazit, a jejich šířku">🧩 Sloupce</button><button class="btn-manage" data-a="tab" data-v="dodavatele" title="Kde poptat díl nebo materiál — hledání ve Supplier listu z QAD">🔎 Dodavatelé</button><button class="btn-manage" data-a="tab" data-v="bo" title="Správa budgetových objednávek">💼 Správa BO</button></div>`}
   ${colPanel?colsPanel():''}
   ${(manage.on&&P().edit)?mgrPanel():''}
   <div class="panel">
@@ -1608,8 +1608,8 @@ function modalView(){
       ${statusLocked
         ? `<div class="f span2"><label>Stav schvalování</label><div class="ro">${esc(isNew?'nový':statusLabel(r.status||'nový'))}</div><div id="auto-hint" class="autohint grey">${isNew?'Nový požadavek se vždy založí ve stavu „nový". Stav pak mění ručně jen sklad nebo admin.':'Stav mění ručně jen sklad nebo admin — doplnění ceny stav automaticky nezmění.'}</div></div>`
         : wrap('status',`<select id="e-status">${STATUSES.map(s=>`<option value="${esc(s.k)}" ${r.status===s.k?'selected':''}>${esc(s.label||s.k)}</option>`).join('')}</select>`)}
-      ${wrapL('typ','Druh požadavku',`<select id="e-typ">${TYPES.map(t=>`<option ${(r.typ||'Nový požadavek')===t?'selected':''}>${esc(t)}</option>`).join('')}</select>`,'span2')}
-      <div class="f"><label>Pořadové číslo</label><div class="ro">${isNew?'<span class="muted">přidělí se po uložení</span>':esc(r.poradove)}</div></div>
+      ${r.bo?`<div class="f span2"><label>Druh požadavku</label><div class="ro">💼 Budgetová objednávka<input id="e-typ" type="hidden" value="Budgetová objednávka"></div></div>`:wrapL('typ','Druh požadavku',`<select id="e-typ">${TYPES.map(t=>`<option ${(r.typ||'Nový požadavek')===t?'selected':''}>${esc(t)}</option>`).join('')}</select>`,'span2')}
+      <div class="f"><label>Pořadové číslo</label><div class="ro">${isNew?`<span class="muted">přidělí se po uložení${r.bo?' (BO-rok-001)':''}</span>`:esc(r.poradove)}</div></div>
       ${wrap('priorita',`<select id="e-priorita">${PRIORITIES.map(p=>`<option ${r.priorita===p.k?'selected':''}>${p.k}</option>`).join('')}</select>`)}
       ${wrapL('popis','Popis položky',`<textarea id="e-popis" rows="2" placeholder="Stručně co to je (např. lineární vedení 20 mm)">${esc(r.popis)}</textarea>`,'span4',false)}
       ${wrapL('duvod','Důvod objednání',`<textarea id="e-duvod" rows="2" placeholder="Proč to objednáváme (např. výměna po havárii na Slush02)">${esc(r.duvod)}</textarea>`,'span4',true)}
@@ -1753,7 +1753,7 @@ function modalView(){
   else if(modalTab==='historie') content = histContent;
   else content = `${roleBar}<div class="form">${body}</div>`;
   return `<div class="overlay"><div class="modal">
-    <h3>${isNew?'Nový nákupní požadavek':esc(r.poradove)}${!isNew?` <span style="font-weight:400;opacity:.8;font-size:12px">${esc(r.authorName||'')}</span>`:''}<button class="x" data-a="close">✕</button></h3>
+    <h3>${isNew?(r.bo?'Nová budgetová objednávka (BO)':'Nový nákupní požadavek'):esc(r.poradove)}${!isNew?` <span style="font-weight:400;opacity:.8;font-size:12px">${esc(r.authorName||'')}</span>`:''}<button class="x" data-a="close">✕</button></h3>
     ${tabbar}
     <div class="modalbody">${content}</div>
     <div class="foot">
@@ -2125,6 +2125,8 @@ function applyAutoStatus(row,oldStatus,touched){
   return null;
 }
 
+/* Číslování BO: vlastní řada BO-rok-001 (nesdílí čítač běžných požadavků NP-). Bere se nejvyšší existující číslo + 1. */
+function nextBoNumber(){ const y=new Date().getFullYear(); let m=0; rows.forEach(r=>{ const x=/^BO-(\d{4})-(\d+)$/.exec(r.poradove||''); if(x&&Number(x[1])===y) m=Math.max(m,Number(x[2])); }); return 'BO-'+y+'-'+String(m+1).padStart(3,'0'); }
 /* pořadové číslo: bezpečně přes transakci nad meta/config.seq */
 async function nextNumber(){
   const ref=doc(db,'meta','config');
@@ -3130,7 +3132,7 @@ async function runImport(){
 
 /* ---------- zápisy do Firestore ---------- */
 async function createRequest(){
-  const poradove=await nextNumber();
+  const poradove=editing.bo?nextBoNumber():await nextNumber();
   const rec=Object.assign({},editing,{
     poradove, status:'nový', author:me.uid, authorName:me.name, authorEmail:me.email, created:today(), createdTs:serverTimestamp(),
     approvedBy:null, approvedAt:null, hist:[`${today()} · ${me.name} · založil požadavek`]
@@ -3310,7 +3312,7 @@ function syncTopScroll(){
     window.addEventListener('resize',()=>{ const t=document.getElementById('tbltop-inner'), w=document.getElementById('tblwrap'); const tb=w&&w.querySelector('table'); if(t&&tb) t.style.width=tb.scrollWidth+'px'; }); }
 }
 
-const WRITE_ACTIONS=new Set(['new','offer-read','save','del','dup','poptat','approve','reject','mgr-apply','mgr-receive','recv-save','sup-save','upload-file','del-file','import-file','import-confirm',
+const WRITE_ACTIONS=new Set(['new','new-bo','offer-read','save','del','dup','poptat','approve','reject','mgr-apply','mgr-receive','recv-save','sup-save','upload-file','del-file','import-file','import-confirm',
   'ireq-open','ireq-file','ireq-create',
   'add-user','add-sec','del-sec','add-mach','del-mach','add-acc','del-acc','acc-name','add-cc','del-cc','cc-name','save-rates','req',
   'user-role','user-name','user-email','user-phone','user-team']);
@@ -3396,6 +3398,7 @@ async function act(a,v,el,ev){
       render();d.resolve(d.kind==='prompt'?val:true);return;}
     case 'dlg-no':{const d=dlg;dlg=null;render();d.resolve(d.kind==='prompt'?null:false);return;}
 
+    case 'new-bo': editing=Object.assign(blankRequest(),{typ:'Budgetová objednávka',bo:true,sklad:'TXT'}); modalTab='pozadavek'; pendingFiles=[]; recvEdit=false; supEdit=false; uploadBusy=false; errs={};footMsg='';break;
     case 'new':
       editing=blankRequest();
       modalTab='pozadavek'; pendingFiles=[]; recvEdit=false; supEdit=false; uploadBusy=false; errs={};footMsg='';break;

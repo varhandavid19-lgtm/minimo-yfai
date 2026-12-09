@@ -886,3 +886,4 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - Sloupec **Schválit** v tabulce požadavků je zelený a popsaný „✔ Schválit" (`.selcol.aprcol`), sloupec hromadné správy má popisek „Správa" — ať se nepletou dvě „vybrat vše".
 
 - **Správa BO** (nakup.html): tlačítko `💼 Správa BO` v liště (vpravo od Dodavatelé) otevře záložku `tab==='bo'` → `boView()`. Zatím jen placeholder, obsah doplní uživatel později.
+- **BO – založení** (nakup.html): záložka Správa BO = `listView()` filtrovaný na `bo:true` (běžný seznam BO naopak vynechává, viz `visibleRows`). Tlačítko `+ Založit novou BO` (`new-bo`) otevře stejný formulář s `typ:'Budgetová objednávka'`, `bo:true`, sklad TXT. Číslování `BO-rok-001` = `nextBoNumber()` (max existujících + 1, bez čítače ve Firestore → žádná změna pravidel); běžné požadavky dál `NP-rok-001` přes meta/config.seq.
