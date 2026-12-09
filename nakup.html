@@ -2468,9 +2468,6 @@ async function handleFiles(fileList,cat){
 /* Sloupce tabulky importu = pole budoucího požadavku. */
 const IREQ_COLS=[
   {k:'sklad',      l:'Skladové č.',          w:110},
-  {k:'newStock',   l:'Skladová položka',     w:96,  chk:true},
-  {k:'min',        l:'MIN',                  w:72,  num:true, stock:true},
-  {k:'max',        l:'MAX',                  w:72,  num:true, stock:true},
   {k:'popis',      l:'Popis',                w:230, req:true},
   {k:'mnozstvi',   l:'Množ.',                w:78,  num:true, req:true},
   {k:'jednotka',   l:'MJ',                   w:62,  opts:()=>['ks','m','kg']},
@@ -2487,6 +2484,9 @@ const IREQ_COLS=[
   {k:'stroj',      l:'Stroj / pod-úsek',     w:130, opts:r=>{const sec=(cfg.sections||[]).find(x=>x.name===r.usek);return sec?sec.machines:[];}},
   {k:'datum',      l:'Dodání',               w:135, date:true},
   {k:'duvod',      l:'Důvod objednání',      w:200, req:true},
+  {k:'newStock',   l:'Skladová položka',     w:96,  chk:true},
+  {k:'min',        l:'MIN',                  w:72,  num:true, stock:true},
+  {k:'max',        l:'MAX',                  w:72,  num:true, stock:true},
   {k:'url',        l:'URL odkaz',            w:160},
   {k:'notifyEmail',l:'E-mail o naskladnění', w:170},
   {k:'poznamka',   l:'Poznámka',             w:170}

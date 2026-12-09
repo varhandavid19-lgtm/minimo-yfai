@@ -894,4 +894,4 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - BO: místo Množství a Cena/ks je jedno pole **Výše budgetu** (ukládá se do `cena`, množství 1; z ní se později budou odečítat dodávky). U BO se nepočítá automatický posun stavu po doplnění ceny.
 - U BO je **Dodavatel povinný** (validate + hvězdička ve formuláři).
 - BO nemají nic ze schvalování: v seznamu nejsou sloupce Schválit/Schválil, lišta hromadného schválení ani filtry Doplnit datum dodání / Po termínu dodání; ve formuláři chybí Schválit/Zamítnout (`tab==='bo'` / `r.bo`).
-- Import požadavků: u každého řádku sloupec **Skladová položka** (checkbox) + MIN/MAX – zašedlé, po zaškrtnutí aktivní a povinné (MAX ≥ MIN); ukládá se newStock/min/max (IREQ_COLS `chk`/`stock`, ireqValidate, ireqCreate).
+- Import požadavků: u každého řádku sloupec **Skladová položka** (checkbox) + MIN/MAX – zašedlé, po zaškrtnutí aktivní a povinné (MAX ≥ MIN); ukládá se newStock/min/max (IREQ_COLS `chk`/`stock`, sloupce stojí za Důvodem objednání, ireqValidate, ireqCreate).
