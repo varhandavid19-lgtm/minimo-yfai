@@ -216,6 +216,10 @@
   .attcat{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
   .attcat-h{display:flex;align-items:center;gap:8px;padding:7px 10px;background:#f4f6f9;font-weight:700;font-size:12px;color:#41506b}
   .attcat-h .att-add{margin-left:auto}
+  /* tlačítko „Načti číslo" v dlaždici Nabídka (Robert, 12/2026) — zelené, ať se liší od „+ soubor" */
+  .att-read{margin-left:auto;background:#1f7a46;color:#fff;border:0;font-size:11.5px;font-weight:700;padding:6px 12px;border-radius:7px;cursor:pointer;font-family:inherit}
+  .att-read:hover{background:#176238}
+  .att-read+.att-add{margin-left:0!important}
   .attdrop{padding:8px;display:flex;flex-direction:column;gap:6px;min-height:46px}
   .attdrop.drag{background:#eaf2ff;outline:2px dashed var(--navy-2);outline-offset:-4px}
   .att-dl{background:#eef3fb;border:1px solid #cddaf0;color:var(--navy-2);border-radius:6px;width:26px;height:26px;padding:0;font-size:13px;cursor:pointer;flex:none}
@@ -1772,7 +1776,7 @@ function renderAttachments(r,isNew,attCan){
         .map(x=>`<div class="attrow" draggable="true" data-dl="${x.i}"><a class="attlink" href="${esc(x.f.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Otevřít ${esc(x.f.name)}">📄 ${esc(x.f.name)}</a><span class="attmeta">${x.f.size?esc(fmtSize(x.f.size)):''}${x.f.by?' · '+esc(x.f.by):''}${(()=>{ if(!x.f.shared) return ''; const n=rows.filter(q=>q._id!==r._id&&(q.files||[]).some(g=>g.path===x.f.path)).length; return n?` · <b title="Stejný soubor je připojený i k dalším požadavkům">🔗 sdíleno s ${n}</b>`:''; })()}</span><button class="att-dl" data-a="dl-file" data-v="${x.i}" title="Stáhnout">⬇</button>${attCan?`<button class="att-del" data-a="del-file" data-v="${x.i}" title="Smazat">✕</button>`:''}</div>`).join('');
     }
     return `<div class="attcat">
-      <div class="attcat-h">${esc(c.label)}${attCan?`<label class="att-add">+ soubor<input type="file" data-a="upload-file" data-v="${c.key}" accept="${ATT_ACCEPT}" multiple hidden></label>`:''}</div>
+      <div class="attcat-h">${esc(c.label)}${(c.key==='nabidka' && !isNew && attCan && P().edit && isRecv2(r) && (r.files||[]).some(f=>f.cat==='nabidka'))?`<button type="button" class="att-read" data-a="offer-read" title="Přečte číslo nabídky z nahrané nabídky a doplní ho do pole NABÍDKA">🔎 Načti číslo</button>`:''}${attCan?`<label class="att-add">+ soubor<input type="file" data-a="upload-file" data-v="${c.key}" accept="${ATT_ACCEPT}" multiple hidden></label>`:''}</div>
       <div class="attdrop ${attCan?'':'ro'}" data-cat="${c.key}">${items||`<div class="attempty">${attCan?'Přetáhni sem soubor nebo „+ soubor".':'Žádné soubory.'}</div>`}</div>
     </div>`;
   }).join('');
@@ -3297,7 +3301,7 @@ function syncTopScroll(){
     window.addEventListener('resize',()=>{ const t=document.getElementById('tbltop-inner'), w=document.getElementById('tblwrap'); const tb=w&&w.querySelector('table'); if(t&&tb) t.style.width=tb.scrollWidth+'px'; }); }
 }
 
-const WRITE_ACTIONS=new Set(['new','save','del','dup','poptat','approve','reject','mgr-apply','mgr-receive','recv-save','sup-save','upload-file','del-file','import-file','import-confirm',
+const WRITE_ACTIONS=new Set(['new','offer-read','save','del','dup','poptat','approve','reject','mgr-apply','mgr-receive','recv-save','sup-save','upload-file','del-file','import-file','import-confirm',
   'ireq-open','ireq-file','ireq-create',
   'add-user','add-sec','del-sec','add-mach','del-mach','add-acc','del-acc','acc-name','add-cc','del-cc','cc-name','save-rates','req',
   'user-role','user-name','user-email','user-phone','user-team']);
@@ -3517,6 +3521,37 @@ async function act(a,v,el,ev){
 
     case 'mtab': collect(); modalTab=v; break;
 
+    case 'offer-read':{   // číslo nabídky z už nahraného dokumentu — stejná pravidla jako při nahrání nabídky
+      if(!editing||!editing._id) return;
+      const cur=rows.find(x=>x._id===editing._id)||editing;
+      if(!canAttach(cur)||!P().edit||!isRecv2(cur)){ toast('Na doplnění čísla nabídky nemáš právo.','err'); return; }
+      const docs=(cur.files||[]).filter(f=>f.cat==='nabidka');
+      if(!docs.length){ toast('Nejdřív nahraj nabídku.','err'); return; }
+      toast('Čtu nabídku…','ok');
+      let fillOffer='', src='z nabídky', first='';
+      for(const f of docs){
+        try{ const resp=await fetch(f.url); if(!resp.ok) continue; const b=await resp.blob();
+          const file=new File([b],f.name||'nabidka.pdf',{type:b.type||(/\.pdf$/i.test(f.name||'')?'application/pdf':'')});
+          first=first||file.name; fillOffer=await offerNoFromFile(file); }catch(e){}
+        if(fillOffer) break;
+      }
+      if(!fillOffer){
+        const v=await askText(offerAskText(first||docs[0].name),{title:'Číslo nabídky',ok:'Uložit',no:'Přeskočit',placeholder:'číslo nabídky'});
+        fillOffer=String(v||'').trim(); src='zadáno ručně';
+        if(!fillOffer){ toast('Číslo nabídky se nezměnilo.','err'); return; }
+      }
+      const now=String(cur.offerNo||'').trim();
+      if(now && normOffer(now)===normOffer(fillOffer)){ toast(`Číslo nabídky ${now} už je v poli NABÍDKA.`,'ok'); return; }
+      if(now && !await askYes(`V poli NABÍDKA je „${now}“, z dokumentu se načetlo „${fillOffer}“.\n\nPřepsat?`,{title:'Číslo nabídky',ok:'Přepsat',no:'Nechat'})) return;
+      if(!await offerVsPo([{r:cur,offer:fillOffer}],'nabídka')) return;   // požadavek už má PO → porovnat s PO
+      try{
+        const hist=(cur.hist||[]).concat(`${today()} · ${me.name} · nabídka ${fillOffer} (${src==='zadáno ručně'?src:'vyčteno '+src}, tlačítko Načti číslo)`);
+        const patch={offerNo:fillOffer,recv2:true,hist};
+        await updateDoc(doc(db,'requests',editing._id),patch); Object.assign(editing,patch);
+        toast(`Nabídka ${fillOffer} doplněna ${src}.`,'ok');
+      }catch(e){ toast('Uložení selhalo: '+e.message,'err'); }
+      break;
+    }
     case 'upload-file':{
       const files=el.files?[...el.files]:[]; if(!files.length) return;
       await handleFiles(files, v||'ostatni');
