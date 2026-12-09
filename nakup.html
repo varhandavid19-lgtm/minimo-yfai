@@ -1604,16 +1604,16 @@ function modalView(){
   const isTxt = r.sklad==='TXT';
   const statusLocked = !P().edit;   // stav mění jen sklad/admin; ostatní (i autor u „nový") vidí jen náhled stavu
   const body = ed ? `
-      <div class="f span2 ${errs.sklad?'invalid':''}"><label>${lab('sklad')}</label>
+      ${r.bo?'':`<div class="f span2 ${errs.sklad?'invalid':''}"><label>${lab('sklad')}</label>
         <div class="inline">
           <input id="e-sklad" value="${esc(r.sklad)}" placeholder="SKL-… (nebo TXT)" ${isTxt?'disabled':''}>
           <button type="button" class="iconbtn" data-a="qr-open" title="Naskenovat QR / čárový kód">📷</button>
           <label class="txtchk" title="Položka nemá skladové číslo"><input type="checkbox" id="e-txt" ${isTxt?'checked':''}>TXT</label>
-        </div>${errs.sklad?`<span class="err">${esc(errs.sklad)}</span>`:''}</div>
+        </div>${errs.sklad?`<span class="err">${esc(errs.sklad)}</span>`:''}</div>`}
       ${statusLocked
         ? `<div class="f span2"><label>Stav schvalování</label><div class="ro">${esc(isNew?'nový':statusLabel(r.status||'nový'))}</div><div id="auto-hint" class="autohint grey">${isNew?'Nový požadavek se vždy založí ve stavu „nový". Stav pak mění ručně jen sklad nebo admin.':'Stav mění ručně jen sklad nebo admin — doplnění ceny stav automaticky nezmění.'}</div></div>`
         : wrap('status',`<select id="e-status">${stList(r.bo,r.status).map(s=>`<option value="${esc(s.k)}" ${r.status===s.k?'selected':''}>${esc(s.label||s.k)}</option>`).join('')}</select>`)}
-      ${r.bo?`<div class="f span2"><label>Druh požadavku</label><div class="ro">💼 Budgetová objednávka<input id="e-typ" type="hidden" value="Budgetová objednávka"></div></div>`:wrapL('typ','Druh požadavku',`<select id="e-typ">${TYPES.map(t=>`<option ${(r.typ||'Nový požadavek')===t?'selected':''}>${esc(t)}</option>`).join('')}</select>`,'span2')}
+      ${r.bo?`<div class="f"><label>Druh požadavku</label><div class="ro">💼 Budgetová objednávka<input id="e-typ" type="hidden" value="Budgetová objednávka"></div></div>`:wrapL('typ','Druh požadavku',`<select id="e-typ">${TYPES.map(t=>`<option ${(r.typ||'Nový požadavek')===t?'selected':''}>${esc(t)}</option>`).join('')}</select>`,'span2')}
       <div class="f"><label>Pořadové číslo</label><div class="ro">${isNew?`<span class="muted">přidělí se po uložení${r.bo?' (BO-rok-9000)':''}</span>`:esc(r.poradove)}</div></div>
       ${wrap('priorita',`<select id="e-priorita">${PRIORITIES.map(p=>`<option ${r.priorita===p.k?'selected':''}>${p.k}</option>`).join('')}</select>`)}
       ${wrapL('popis','Popis položky',`<textarea id="e-popis" rows="2" placeholder="Stručně co to je (např. lineární vedení 20 mm)">${esc(r.popis)}</textarea>`,'span4',false)}
@@ -1623,13 +1623,13 @@ function modalView(){
       <div class="f"><label>Cena celkem</label><div class="calc" id="c-total">${num(total(r))} ${esc(r.mena)}</div></div>
       ${r.mena!=='EUR'?`<div class="f"><label>Přepočet na EUR</label><div class="calc" id="c-eur">${num(totalEur(r))} €</div></div>`:''}
       ${wrapL('dodavatel','Dodavatel',`<input id="e-dodavatel" list="dodav-list" value="${esc(r.dodavatel)}" placeholder="nepovinné — u koho objednáváme"><datalist id="dodav-list">${dodavatele.map(m=>`<option value="${esc(m)}"></option>`).join('')}</datalist>`)}
-      ${wrapL('vyrobce','Výrobce',`<input id="e-vyrobce" list="vyrobci-list" value="${esc(r.vyrobce)}" placeholder="nepovinné — Hasco, Engel, Wera…"><datalist id="vyrobci-list">${vyrobci.map(m=>`<option value="${esc(m)}"></option>`).join('')}</datalist>`)}
+      ${r.bo?'':wrapL('vyrobce','Výrobce',`<input id="e-vyrobce" list="vyrobci-list" value="${esc(r.vyrobce)}" placeholder="nepovinné — Hasco, Engel, Wera…"><datalist id="vyrobci-list">${vyrobci.map(m=>`<option value="${esc(m)}"></option>`).join('')}</datalist>`)}
       ${wrap('ucet',`<select id="e-ucet"><option value="">— vyber účet —</option>${cfg.accounts.map(a=>`<option value="${esc(a.code)}" ${r.ucet===a.code?'selected':''}>${esc(accLabel(a.code))}</option>`).join('')}${(r.ucet&&!cfg.accounts.some(a=>a.code===r.ucet))?`<option value="${esc(r.ucet)}" selected>${esc(r.ucet)}</option>`:''}</select>`)}
       ${wrapL('costcenter','CostCenter',`<select id="e-costcenter"><option value="">— nepovinné —</option>${(cfg.costCenters||[]).map(c=>`<option value="${esc(c.code)}" ${r.costcenter===c.code?'selected':''}>${esc(ccLabel(c.code))}</option>`).join('')}${(r.costcenter&&!cc(r.costcenter))?`<option value="${esc(r.costcenter)}" selected>${esc(r.costcenter)}</option>`:''}</select>`)}
-      ${wrapL('usek','Linka',`<select id="e-usek"><option value="">— vyber linku —</option>${cfg.sections.map(x=>`<option ${r.usek===x.name?'selected':''}>${esc(x.name)}</option>`).join('')}${(r.usek&&!cfg.sections.some(x=>x.name===r.usek))?`<option selected>${esc(r.usek)}</option>`:''}</select>`,'',fld('usek').req)}
-      ${wrap('stroj',machineSelect(r))}
+      ${r.bo?'':wrapL('usek','Linka',`<select id="e-usek"><option value="">— vyber linku —</option>${cfg.sections.map(x=>`<option ${r.usek===x.name?'selected':''}>${esc(x.name)}</option>`).join('')}${(r.usek&&!cfg.sections.some(x=>x.name===r.usek))?`<option selected>${esc(r.usek)}</option>`:''}</select>`,'',fld('usek').req)}
+      ${r.bo?'':wrap('stroj',machineSelect(r))}
       ${wrapL('datum','Předpokládané datum dodání',`<input id="e-datum" type="date" value="${esc(r.datum)}" ${datumLock?'disabled title="Po vložení PO může termín dodání měnit jen skladník nebo administrátor."':''}>${datumLock?'<span class="muted" style="font-size:11px">Po vložení PO mění jen skladník nebo administrátor.</span>':''}`)}
-      <div class="stockbox"><input type="checkbox" id="e-newstock" ${stockOn?'checked':''}><label for="e-newstock">Založit jako novou skladovou položku?</label></div>
+      ${r.bo?'':`<div class="stockbox"><input type="checkbox" id="e-newstock" ${stockOn?'checked':''}><label for="e-newstock">Založit jako novou skladovou položku?</label></div>`}
       ${stockOn?`${wrap('min',`<input id="e-min" type="number" min="0" step="1" value="${esc(r.min)}">`,'span2')}
       ${wrap('max',`<input id="e-max" type="number" min="0" step="1" value="${esc(r.max)}">`,'span2')}`:''}
       ${wrap('url',`<input id="e-url" value="${esc(r.url)}" placeholder="https://…">`,'span2')}
@@ -1659,7 +1659,7 @@ function modalView(){
       ${ro('poznamka',r.poznamka,'span4')}
       <div class="f span2"><label>Zadal</label><div class="ro">${esc(r.authorName||'—')} · ${esc(dateCz(r.created))}</div></div>
       <div class="f span2"><label>Schválil</label><div class="ro">${r.approvedBy?esc(r.approvedBy)+' · '+esc(dateCz(r.approvedAt)):'<span class="muted">zatím neschváleno</span>'}</div></div>`;
-  const roleBar = ed
+  const roleBar = ed && r.bo ? '' : ed
       ? `<div class="robar">Vyplň ručně, nebo klikni na 📷 u <b>skladového čísla</b> a naskenuj štítek dílu. Pokud položka skladové číslo nemá, zaškrtni <b>TXT</b>.</div>`
       : (me.role==='schvalovatel'
       ? `<div class="robar">Jako schvalovatel požadavek neupravuješ — rozhoduješ o něm tlačítky dole. Změny údajů zadej skladu.</div>`
@@ -2115,6 +2115,7 @@ function validate(){
   const empty=v=>v===''||v===null||v===undefined||(typeof v==='number'&&v===0);
   cfg.fields.forEach(f=>{
     if(!f.req || f.id==='status' || f.id==='popis') return;
+    if(editing.bo && ['sklad','vyrobce','usek','stroj'].includes(f.id)) return;   // BO tato pole nemá
     if((f.id==='min'||f.id==='max') && !editing.newStock) return;   // MIN/MAX se vyžadují jen při zakládání skladové položky
     if(empty(editing[f.id])) errs[f.id]='Povinné pole';
   });

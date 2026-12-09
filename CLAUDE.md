@@ -890,3 +890,4 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - Správa BO vidí a zakládá jen ten, kdo má Správu požadavků (`P().edit`): tlačítko stojí hned vedle ⚙ Správa požadavků, akce `tab`/`new-bo` to hlídají.
 - Seznam i ukazatele/počty v Nákupu se berou přes `scopedRows()` (v listView je `rows` zastíněné): v záložce Správa BO jen BO, jinde jen běžné požadavky. Nová místa, co počítají z `rows`, musí použít `scopedRows()`.
 - BO mají jen stavy nový / PO ve schvalování / PO odesláno (`BO_ST`, `stList()` – formulář, filtry, hromadná změna ve Správě BO).
+- Formulář BO nemá Skladové číslo (TXT), Výrobce, Linku, Stroj ani „Založit jako novou skladovou položku“ (`r.bo?'':…` v modalView, validate je přeskakuje); Stav/Druh/Pořadové č./Priorita jsou v jedné řadě.
