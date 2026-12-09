@@ -2468,6 +2468,9 @@ async function handleFiles(fileList,cat){
 /* Sloupce tabulky importu = pole budoucího požadavku. */
 const IREQ_COLS=[
   {k:'sklad',      l:'Skladové č.',          w:110},
+  {k:'newStock',   l:'Skladová položka',     w:96,  chk:true},
+  {k:'min',        l:'MIN',                  w:72,  num:true, stock:true},
+  {k:'max',        l:'MAX',                  w:72,  num:true, stock:true},
   {k:'popis',      l:'Popis',                w:230, req:true},
   {k:'mnozstvi',   l:'Množ.',                w:78,  num:true, req:true},
   {k:'jednotka',   l:'MJ',                   w:62,  opts:()=>['ks','m','kg']},
@@ -2493,7 +2496,7 @@ const IREQ_HEAD=['typ','priorita','dodavatel','vyrobce','ucet','costcenter','use
 const ireqEmptyHead=()=>{const h={};IREQ_HEAD.forEach(k=>h[k]='');return h;};
 const ireqCol=k=>IREQ_COLS.find(c=>c.k===k)||{k,l:k};
 function ireqNewRow(from){
-  return Object.assign({_k:'r'+(++impKey), sklad:'', popis:'', mnozstvi:1, jednotka:'ks', cena:'', mena:'CZK',
+  return Object.assign({_k:'r'+(++impKey), sklad:'', newStock:false, min:'', max:'', popis:'', mnozstvi:1, jednotka:'ks', cena:'', mena:'CZK',
     typ:'Nový požadavek', priorita:'běžná', dodavatel:'', vyrobce:'', ucet:'', costcenter:'',
     usek:'', stroj:'', datum:'', duvod:'', url:'', notifyEmail:'', poznamka:''}, from||{});
 }
@@ -2826,6 +2829,8 @@ function ireqCellHtml(r,c){
   if(c.calc) return `<td class="num" id="ireq-tot-${r._k}">${(Number(r.cena)||0)?num(ireqRowTotal(r))+' '+esc(r.mena):'<span class="muted">—</span>'}</td>`;
   if(!impReq.edit){
     let v=r[c.k];
+    if(c.chk) return `<td class="${bad?'bad':''}" style="text-align:center">${r.newStock?'✔':'<span class="muted">—</span>'}</td>`;
+    if(c.stock && !r.newStock) v='';
     if(c.k==='ucet') v=v?accLabel(v):'';
     else if(c.k==='costcenter') v=v?ccLabel(v):'';
     else if(c.k==='datum') v=v?dateCz(v):'';
@@ -2833,6 +2838,8 @@ function ireqCellHtml(r,c){
   }
   const nm=`${r._k}|${c.k}`;
   let inner;
+  if(c.chk) return `<td class="${bad?'bad':''}" style="text-align:center"><input type="checkbox" data-ir="${nm}" ${r.newStock?'checked':''} title="Zaškrtni, jde-li o skladovou položku (pak je povinné MIN a MAX)"></td>`;
+  if(c.stock) return `<td class="${bad?'bad':''}"><input type="number" min="0" step="1" data-ir="${nm}" value="${esc(r[c.k]===''||r[c.k]==null?'':r[c.k])}" ${r.newStock?'':'disabled'} style="${r.newStock?'':'background:#eef0f3;cursor:not-allowed'}"></td>`;
   if(c.opts) inner=`<select data-ir="${nm}">${c.k==='stroj'||c.k==='ucet'||c.k==='costcenter'||c.k==='usek'?`<option value="">— —</option>`:''}${ireqOptionsHtml(c,r,r[c.k])}</select>`;
   else if(c.date) inner=`<input type="date" data-ir="${nm}" value="${esc(r[c.k]||'')}">`;
   else if(c.num) inner=`<input type="number" min="0" step="0.01" data-ir="${nm}" value="${esc(r[c.k]===''||r[c.k]==null?'':r[c.k])}">`;
@@ -2939,7 +2946,14 @@ function bindIreq(){
     const [k,f]=el.dataset.ir.split('|');
     const r=impReq.rows.find(x=>x._k===k); if(!r) return;
     const h=()=>{
-      r[f]=(f==='mnozstvi'||f==='cena')?(el.value===''?'':Number(el.value)):el.value;
+      if(f==='newStock'){   // zaškrtnutí skladové položky odemkne MIN/MAX (odškrtnutí je zašedí a vymaže)
+        r.newStock=el.checked;
+        ['min','max'].forEach(q=>{ const i=document.querySelector(`[data-ir="${k}|${q}"]`); if(!i) return;
+          i.disabled=!r.newStock; i.style.background=r.newStock?'':'#eef0f3'; i.style.cursor=r.newStock?'':'not-allowed';
+          if(!r.newStock){ r[q]=''; i.value=''; } });
+        return;
+      }
+      r[f]=(f==='mnozstvi'||f==='cena'||f==='min'||f==='max')?(el.value===''?'':Number(el.value)):el.value;
       if(f==='cena'||f==='mnozstvi'||f==='mena') ireqRefreshTotal(k);
       if(f==='usek'){ r.stroj=''; render(); }
     };
@@ -2976,6 +2990,10 @@ function ireqValidate(){
     if(fld('usek').req && !r.usek) e.usek=1;
     if(fld('priorita').req && !r.priorita) e.priorita=1;
     if(r.url && !/^https?:\/\//i.test(r.url)) e.url=1;
+    if(r.newStock){   // skladová položka → MIN a MAX povinné (MAX ≥ MIN)
+      if(!(Number(r.min)>0)) e.min=1;
+      if(!(Number(r.max)>0) || Number(r.min)>Number(r.max)) e.max=1;
+    }
     if(Object.keys(e).length) errs[r._k]=e;
   });
   impReq.errs=errs;
@@ -3011,7 +3029,7 @@ async function ireqCreate(){
         mnozstvi:Number(r.mnozstvi)||0, jednotka:r.jednotka||'ks', cena:Number(r.cena)||0, mena:r.mena||'CZK',
         dodavatel:canonSupplier(r.dodavatel), vyrobce:String(r.vyrobce||'').trim(),
         ucet:r.ucet||'', costcenter:r.costcenter||'', usek:r.usek||'', stroj:r.stroj||'', datum:r.datum||'',
-        min:0, max:0, newStock:false, url:String(r.url||'').trim(), notifyEmail:String(r.notifyEmail||'').trim(),
+        min:r.newStock?(Number(r.min)||0):0, max:r.newStock?(Number(r.max)||0):0, newStock:!!r.newStock, url:String(r.url||'').trim(), notifyEmail:String(r.notifyEmail||'').trim(),
         poznamka:String(r.poznamka||'').trim(),
         author:me.uid, authorName:me.name, authorEmail:me.email, created:today(), createdTs:serverTimestamp(),
         approvedBy:null, approvedAt:null, hist };
