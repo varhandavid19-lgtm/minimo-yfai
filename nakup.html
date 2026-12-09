@@ -2359,9 +2359,11 @@ function keepForm(){
   collect(); if(noPrice) editing.cena='';
 }
 function renderKeepScroll(){   // okno požadavku po překreslení zůstane na stejném místě
-  const s=(document.querySelector('.modal .modalbody')||{}).scrollTop||0;
+  const s=(document.querySelector(".modal .modalbody")||{}).scrollTop||0;
+  const t=document.getElementById("ireq-tblwrap"), sl=t?t.scrollLeft:0;   // tabulka importu i vodorovně
   render();
-  const b=document.querySelector('.modal .modalbody'); if(b) b.scrollTop=s;
+  const b=document.querySelector(".modal .modalbody"); if(b) b.scrollTop=s;
+  const t2=document.getElementById("ireq-tblwrap"); if(t2) t2.scrollLeft=sl;
 }
 async function handleFiles(fileList,cat){
   const files=[...(fileList||[])].filter(Boolean); if(!files.length) return;
@@ -2955,13 +2957,13 @@ function bindIreq(){
       }
       r[f]=(f==='mnozstvi'||f==='cena'||f==='min'||f==='max')?(el.value===''?'':Number(el.value)):el.value;
       if(f==='cena'||f==='mnozstvi'||f==='mena') ireqRefreshTotal(k);
-      if(f==='usek'){ r.stroj=''; render(); }
+      if(f==='usek'){ r.stroj=''; renderKeepScroll(); }
     };
     if(el.tagName==='SELECT') el.onchange=h; else el.oninput=h;
   });
   document.querySelectorAll('[data-ih]').forEach(el=>{
     const f=el.dataset.ih;
-    const h=()=>{ impReq.head[f]=el.value; if(f==='usek'){ impReq.head.stroj=''; render(); } };
+    const h=()=>{ impReq.head[f]=el.value; if(f==='usek'){ impReq.head.stroj=''; renderKeepScroll(); } };
     if(el.tagName==='SELECT') el.onchange=h; else el.oninput=h;
   });
 }
@@ -3280,7 +3282,7 @@ function bind(){
   document.querySelectorAll('[data-draft]').forEach(el=>{const h=()=>{drafts[el.dataset.draft]=el.value;};el.oninput=h;el.onchange=h;});
   // políčka panelu Správa požadavků — drží se ve stavu, aby přežila překreslení (živá data z Firestore)
   document.querySelectorAll('[data-mg]').forEach(el=>{const h=()=>{mgr[el.dataset.mg]=el.value;};el.oninput=h;el.onchange=h;});
-  const us=document.getElementById('e-usek');if(us)us.onchange=()=>{collect();editing.stroj='';render();};
+  const us=document.getElementById('e-usek');if(us)us.onchange=()=>{collect();editing.stroj='';renderKeepScroll();};
   const ns=document.getElementById('e-newstock');if(ns)ns.onchange=()=>{collect();render();};
   const lp=document.getElementById('lg-pass');if(lp)lp.onkeydown=e=>{if(e.key==='Enter')act('login');};
   if(qrOpen) startQr();
