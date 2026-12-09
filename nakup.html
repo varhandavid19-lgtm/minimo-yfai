@@ -1265,7 +1265,7 @@ function listView(){
     ${card('Hodnota požadavků',num(sumEur,0)+' €',T('za období, bez zamítnutých · kurz ')+num(cfg.rates.CZK,2)+' CZK/EUR','#6b46c1')}
   </div>
   ${roleNotice()}
-  ${tab==='bo'?`<div class="newbar">${isNakupRO()?'':'<button class="btn-new" data-a="new-bo">+ Založit novou BO</button>'}<span class="muted">💼 Budgetové objednávky mají vlastní číslování <b>BO-rok-001</b> a nejsou v seznamu běžných požadavků.</span></div>`:isNakupRO()?'<div class="notice">👁️ Tento modul máte <b>jen pro čtení</b> – požadavky vidíte, ale nemůžete je zakládat ani upravovat.</div><div class="newbar"><button class="btn-manage" data-a="tab" data-v="dodavatele">🔎 Dodavatelé</button></div>':`<div class="newbar"><button class="btn-new" data-a="new">+ Nový požadavek</button><button class="btn-imp" data-a="ireq-open" title="Nahraj nabídku a založ z ní víc požadavků najednou">+ Import požadavků</button>${P().edit?`<button class="btn-manage ${manage.on?'on':''}" data-a="toggle-manage" title="Hromadné doplňování údajů a změna stavu">⚙ Správa požadavků</button><label class="btn-manage" id="import-drop" style="cursor:pointer" title="Import podlimitních položek z Maxima — klikni a vyber Excel, nebo sem přetáhni soubor">📥 Import z Maxima<input type="file" data-a="import-file" accept=".xlsx,.xls" hidden></label>`:''}<button class="btn-manage ${colPanel?'on':''}" data-a="toggle-cols" title="Vyber, které sloupce zobrazit, a jejich šířku">🧩 Sloupce</button><button class="btn-manage" data-a="tab" data-v="dodavatele" title="Kde poptat díl nebo materiál — hledání ve Supplier listu z QAD">🔎 Dodavatelé</button><button class="btn-manage" data-a="tab" data-v="bo" title="Správa budgetových objednávek">💼 Správa BO</button></div>`}
+  ${tab==='bo'?`<div class="newbar">${isNakupRO()?'':'<button class="btn-new" data-a="new-bo">+ Založit novou BO</button>'}<span class="muted">💼 Budgetové objednávky mají vlastní číslování <b>BO-rok-001</b> a nejsou v seznamu běžných požadavků.</span></div>`:isNakupRO()?'<div class="notice">👁️ Tento modul máte <b>jen pro čtení</b> – požadavky vidíte, ale nemůžete je zakládat ani upravovat.</div><div class="newbar"><button class="btn-manage" data-a="tab" data-v="dodavatele">🔎 Dodavatelé</button></div>':`<div class="newbar"><button class="btn-new" data-a="new">+ Nový požadavek</button><button class="btn-imp" data-a="ireq-open" title="Nahraj nabídku a založ z ní víc požadavků najednou">+ Import požadavků</button>${P().edit?`<button class="btn-manage ${manage.on?'on':''}" data-a="toggle-manage" title="Hromadné doplňování údajů a změna stavu">⚙ Správa požadavků</button><button class="btn-manage ${tab==='bo'?'on':''}" data-a="tab" data-v="bo" title="Správa budgetových objednávek">💼 Správa BO</button><label class="btn-manage" id="import-drop" style="cursor:pointer" title="Import podlimitních položek z Maxima — klikni a vyber Excel, nebo sem přetáhni soubor">📥 Import z Maxima<input type="file" data-a="import-file" accept=".xlsx,.xls" hidden></label>`:''}<button class="btn-manage ${colPanel?'on':''}" data-a="toggle-cols" title="Vyber, které sloupce zobrazit, a jejich šířku">🧩 Sloupce</button><button class="btn-manage" data-a="tab" data-v="dodavatele" title="Kde poptat díl nebo materiál — hledání ve Supplier listu z QAD">🔎 Dodavatelé</button></div>`}
   ${colPanel?colsPanel():''}
   ${(manage.on&&P().edit)?mgrPanel():''}
   <div class="panel">
@@ -3337,7 +3337,7 @@ async function act(a,v,el,ev){
       return;
     }
     case 'logout': await signOut(auth); return;
-    case 'tab': tab=v; break;
+    case 'tab': if(v==='bo'&&!P().edit) return; tab=v; break;
     case 'ana-week': Object.assign(ana,weekRange()); break;
     case 'ana-month': { const t=today(); ana.od=t.slice(0,8)+'01'; const d=new Date(Date.UTC(+t.slice(0,4),+t.slice(5,7),0)); ana.do=d.toISOString().slice(0,10); break; }
     case 'sort': sort=(sort.col===v)?{col:v,dir:-sort.dir}:{col:v,dir:1}; break;
@@ -3398,7 +3398,7 @@ async function act(a,v,el,ev){
       render();d.resolve(d.kind==='prompt'?val:true);return;}
     case 'dlg-no':{const d=dlg;dlg=null;render();d.resolve(d.kind==='prompt'?null:false);return;}
 
-    case 'new-bo': editing=Object.assign(blankRequest(),{typ:'Budgetová objednávka',bo:true,sklad:'TXT'}); modalTab='pozadavek'; pendingFiles=[]; recvEdit=false; supEdit=false; uploadBusy=false; errs={};footMsg='';break;
+    case 'new-bo': if(!P().edit) return; editing=Object.assign(blankRequest(),{typ:'Budgetová objednávka',bo:true,sklad:'TXT'}); modalTab='pozadavek'; pendingFiles=[]; recvEdit=false; supEdit=false; uploadBusy=false; errs={};footMsg='';break;
     case 'new':
       editing=blankRequest();
       modalTab='pozadavek'; pendingFiles=[]; recvEdit=false; supEdit=false; uploadBusy=false; errs={};footMsg='';break;
