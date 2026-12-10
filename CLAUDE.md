@@ -914,3 +914,4 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - Tlačítko „Deaktivovat“ v seznamu BO → stav `uzavřeno` (jen BO): nejde z ní čerpat ani se z ní nezakládá kopie.
 - Přiřazením k BO se požadavek přepne na „PO odesláno“ (`poSentAt`), odebráním zpět na „schváleno“; dodací list → „doručeno“.
 - Číslo BO se u požadavku píše do sloupce Objednávka (samostatný sloupec BO není).
+- Správa BO se otevírá vždy s vymazanými filtry i obdobím; filtry ostatních záložek se po odchodu vrátí.

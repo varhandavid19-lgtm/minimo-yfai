@@ -689,6 +689,7 @@ let sort={col:'created',dir:-1};
 const emptyCol=()=>({poradove:'',created:'',sklad:'',popis:'',mnozstvi:'',cena:'',total:'',celkem:'',dodavatel:'',vyrobce:'',objednavka:'',datum:'',zadal:'',schvalil:''});
 let filters={q:'',grp:'',status:'',priorita:'',ucet:'',usek:'',typ:'',od:'',do:'',mine:false,reqNo:'',rfqNo:'',orderNo:'',col:emptyCol()};
 let dashRange={od:'',do:''};   // období pro ukazatele na dashboardu (podle data vytvoření)
+let keptFilters=null;   // filtry odložené po dobu práce ve Správě BO
 let editing=null, errs={}, footMsg='';
 let dlg=null, toastMsg=null, toastKind='', drafts={};
 let loginBusy=false, loginErr='';
@@ -3580,7 +3581,11 @@ async function act(a,v,el,ev){
       return;
     }
     case 'logout': await signOut(auth); return;
-    case 'tab': if(v==='bo'&&!P().edit) return; tab=v; break;
+    case 'tab': if(v==='bo'&&!P().edit) return;
+      // Správa BO se otevírá vždy bez filtrů; filtry z ostatních záložek se po odchodu vrátí
+      if(v==='bo'){ if(tab!=='bo') keptFilters={filters,dashRange}; filters={q:'',grp:'',status:'',priorita:'',ucet:'',usek:'',typ:'',od:'',do:'',mine:false,reqNo:'',rfqNo:'',orderNo:'',col:emptyCol()}; dashRange={od:'',do:''}; }
+      else if(tab==='bo'&&keptFilters){ ({filters,dashRange}=keptFilters); keptFilters=null; }
+      tab=v; break;
     case 'ana-week': Object.assign(ana,weekRange()); break;
     case 'ana-month': { const t=today(); ana.od=t.slice(0,8)+'01'; const d=new Date(Date.UTC(+t.slice(0,4),+t.slice(5,7),0)); ana.do=d.toISOString().slice(0,10); break; }
     case 'sort': sort=(sort.col===v)?{col:v,dir:-sort.dir}:{col:v,dir:1}; break;
