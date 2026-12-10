@@ -2102,7 +2102,7 @@ function anaCostView(){
   rows.forEach(r=>{ const y=String(r.created||'').slice(0,4); if(/^\d{4}$/.test(y)) ys.add(y); });
   const years=[...ys].sort().reverse();
   const MON=['led','úno','bře','dub','kvě','čvn','čvc','srp','zář','říj','lis','pro'];
-  const n=v=>v?Math.round(v).toLocaleString('cs-CZ'):'<span class="muted">·</span>';
+  const n=v=>v?Math.round(v).toLocaleString('cs-CZ')+'\u00a0€':'<span class="muted">·</span>';
   const sum=a=>a.reduce((x,y)=>x+y,0);
   return `
   ${anaPanel('naklady','Měsíční náklady podle účtů <span class="right">v EUR, ceny v jiných měnách se přepočítají kurzem z Administrace</span>',`
