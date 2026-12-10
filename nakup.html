@@ -1022,13 +1022,18 @@ async function saveConfig(){
 
 /* Založí nový přihlašovací účet (e-mail + heslo) ve Firebase Authentication.
    Používá dočasnou druhou instanci aplikace, aby vytvořením účtu NEODHLÁSILO
-   admina — ten zůstane přihlášený pod svým účtem. Vrací uid nového účtu. */
-async function createUserAccount(email,password){
+   admina — ten zůstane přihlášený pod svým účtem. Vrací uid nového účtu.
+   Profil users/{uid} zapisuje ta druhá instance: pravidla dovolují založit
+   záznam jen jeho vlastníkovi, admin za něj nesmí. */
+async function createUserAccount(email,password,profile){
   const secApp = initializeApp(firebaseConfig,'userCreator');
   const secAuth = getAuth(secApp);
   try{
+    try{ initializeAppCheck(secApp,{ provider:new ReCaptchaEnterpriseProvider(APPCHECK_SITE_KEY), isTokenAutoRefreshEnabled:false }); }catch(e){}
     const cred = await createUserWithEmailAndPassword(secAuth,email,password);
     const uid = cred.user.uid;
+    try{ await setDoc(doc(getFirestore(secApp),'users',uid),profile); }
+    catch(e){ try{ await cred.user.delete(); }catch(e2){} throw e; }   // ať nezůstane účet bez profilu
     await signOut(secAuth);
     return uid;
   }finally{
@@ -3800,11 +3805,10 @@ async function act(a,v,el,ev){
       if(!name||!email||!pass){toast('Vyplň jméno, e-mail i počáteční heslo.','err');return;}
       if(pass.length<6){toast('Heslo musí mít aspoň 6 znaků.','err');return;}
       try{
-        const uid=await createUserAccount(email,pass);
-        await setDoc(doc(db,'users',uid),{name,email,role,team,planStrict:true});   // Plánování: jen číst, zápis povolí admin
+        await createUserAccount(email,pass,{name,email,role,team,planStrict:true});   // Plánování: jen číst, zápis povolí admin
         ['nu-name','nu-email','nu-pass','nu-role','nu-team'].forEach(k=>delete drafts[k]);
         toast('Uživatel '+name+' založen. Předej mu heslo.','ok');
-      }catch(e){ toast('Založení selhalo: '+authMsg(e.code),'err'); return; }
+      }catch(e){ toast('Založení selhalo: '+(String(e.code||'').startsWith('auth/')?authMsg(e.code):(e.message||e.code)),'err'); return; }
       break;
     }
     case 'user-phone':{ if(!P().admin)return; try{await updateDoc(doc(db,'users',v),{phone:el.value.trim()});}catch(e){toast(e.message,'err');} return; }
