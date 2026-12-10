@@ -1323,7 +1323,7 @@ function listView(){
         ${th('status','Stav')}${th('poradove','Č. požadavku')}${th('created','Vytvořeno')}${th('sklad','Skladové č.')}${th('popis','Popis')}
         ${th('priorita','Priorita')}${th('mnozstvi','Množ.')}${th('cena','Cena / ks')}
         ${th('total','Cena celkem')}${th('celkem','Celkem EUR')}${th('dodavatel','Dodavatel')}${th('vyrobce','Výrobce')}${th('ucet','Účet')}${th('usek','Linka / stroj')}
-        ${th('datum','Dodání')}<th class="no-sort" data-col="objednavka">Objednávka</th><th class="no-sort" data-col="prijato">Přijato</th><th class="no-sort" data-col="minmax">MIN/MAX</th><th class="no-sort" data-col="odkaz">Odkaz</th>
+        ${th('datum','Dodání')}<th class="no-sort" data-col="objednavka">Objednávka</th><th class="no-sort" data-col="prijato">Přijato</th>${tab==='bo'?'':'<th class="no-sort" data-col="minmax">MIN/MAX</th>'}<th class="no-sort" data-col="odkaz">Odkaz</th>
         ${th('authorName','Zadal')}${tab==='bo'?'':th('approvedBy','Schválil')}${tab==='bo'?'<th class="no-sort">Vyčerpáno</th><th class="no-sort">Rezervováno</th><th class="no-sort">Zbývá</th>':'<th class="no-sort">BO</th>'}<th class="no-sort" data-col="vymaz">Výmaz řádku</th>
       </tr>
       <tr class="colf">
@@ -1345,7 +1345,7 @@ function listView(){
         <th data-col="usek"><select data-cfsel="usek"><option value="">Vše</option>${cfg.sections.map(s=>`<option ${filters.usek===s.name?'selected':''}>${esc(s.name)}</option>`).join('')}</select></th>
         <th data-col="datum"><input data-cf="datum" value="${esc(filters.col.datum)}" placeholder="např. 9. 2026"></th>
         <th data-col="objednavka"><input data-cf="objednavka" value="${esc(filters.col.objednavka)}"></th>
-        <th data-col="prijato"></th><th data-col="minmax"></th><th data-col="odkaz"></th>
+        <th data-col="prijato"></th>${tab==='bo'?'':'<th data-col="minmax"></th>'}<th data-col="odkaz"></th>
         <th data-col="authorName"><input data-cf="zadal" value="${esc(filters.col.zadal)}"></th>
         ${tab==='bo'?'':`<th data-col="approvedBy"><input data-cf="schvalil" value="${esc(filters.col.schvalil)}"></th>`}
         ${tab==='bo'?'<th></th><th></th><th></th>':'<th></th>'}
@@ -1378,7 +1378,7 @@ function listView(){
           <td data-col="datum" class="${(late||(dst&&dst.late))?'late':''}" data-label="Dodání" ${inlineD?'onclick="event.stopPropagation()"':''}>${inlineD?`<input type="date" class="row-datum" data-id="${r._id}" value="${esc(r.datum||'')}" title="Termín dodání" style="width:128px;font-size:12px;padding:2px 4px;${dst?'background:#fff':'background:transparent;border-color:transparent;box-shadow:none'}">${late?' ⚠':''}${dst?`<div style="font-size:11px" class="late">${dst.late?`⚠ chybí termín (měl být do ${esc(dateCz(dst.due))})`:`doplnit do ${esc(dateCz(dst.due))}`}</div>`:''}`:r.datum?esc(dateCz(r.datum))+(late?' ⚠':''):dst?(dst.late?`⚠ chybí termín (měl být do ${esc(dateCz(dst.due))})`:`<span class="late">doplnit do ${esc(dateCz(dst.due))}</span>`):'<span class="muted">—</span>'}</td>
           <td data-col="objednavka" class="hide-mobile ordcell" data-label="Objednávka">${ORD_FIELDS.some(([k])=>r[k])?ORD_FIELDS.filter(([k])=>r[k]).map(([k,l])=>`<div>${l} ${esc(r[k])}</div>`).join(''):'<span class="muted">—</span>'}</td>
           <td data-col="prijato" class="num hide-mobile" data-label="Přijato">${(r.receivedQty!==undefined&&r.receivedQty!=='')?`<b>${esc(r.receivedQty)}</b> / ${esc(r.mnozstvi||0)}${r.receivedDate?`<div class="muted" style="font-size:10px">${esc(dateCz(r.receivedDate))}</div>`:''}`:'<span class="muted">—</span>'}</td>
-          <td data-col="minmax" class="num hide-mobile ${(Number(r.min)||0)>0&&(Number(r.mnozstvi)||0)<Number(r.min)?'stock-warn':''}" data-label="MIN/MAX">${(r.min||r.max)?`${r.min||0} / ${r.max||0}`:'<span class="muted">—</span>'}</td>
+          ${tab==='bo'?'':`<td data-col="minmax" class="num hide-mobile ${(Number(r.min)||0)>0&&(Number(r.mnozstvi)||0)<Number(r.min)?'stock-warn':''}" data-label="MIN/MAX">${(r.min||r.max)?`${r.min||0} / ${r.max||0}`:'<span class="muted">—</span>'}</td>`}
           <td data-col="odkaz" class="hide-mobile" data-label="Odkaz">${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">↗ odkaz</a>`:''}${(r.files&&r.files.length)?`${r.url?'<br>':''}<span class="clip" title="Přílohy: ${r.files.length}">📎 ${r.files.length}</span>`:''}${(!r.url&&!(r.files&&r.files.length))?'<span class="muted">—</span>':''}</td>
           <td data-col="authorName" class="hide-mobile" data-label="Zadal">${esc(r.authorName||'—')}</td>
           ${tab==='bo'?'':`<td data-col="approvedBy" class="hide-mobile" data-label="Schválil">${r.approvedBy?`<span class="badge b-green">✔ ${esc(r.approvedBy)}</span><div class="muted" style="font-size:10px">${esc(dateCz(r.approvedAt)||'')}</div>`:'<span class="muted">—</span>'}</td>`}
