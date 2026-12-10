@@ -1826,7 +1826,7 @@ function anaSupplierView(){
   const yr=years.includes(ana.supYr)?ana.supYr:'';
   const m=new Map();
   all.filter(r=>!yr||String(r.created||'').startsWith(yr)).forEach(r=>{
-    const name=canonSupplier(r.dodavatel), k=supNorm(name);
+    const name=canonSupplier(r.dodavatel), k=supNorm(name)||name.toLowerCase();   // název, ze kterého po očištění nic nezbude, nesmí spadnout mezi „bez dodavatele"
     if(!m.has(k)) m.set(k,{k,name:name||'— bez dodavatele —',eur:0,orders:new Set(),list:[]});
     const x=m.get(k);
     x.eur+=totalEur(r); x.list.push(r); x.orders.add(String(r.orderNo||'').trim()||r._id);
