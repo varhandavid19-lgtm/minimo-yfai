@@ -908,3 +908,4 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - Čerpání potvrzuje příloha `dodaci` (dodací list / předávací protokol) → stav „doručeno“. Bez ní jen rezervace; zamítnuté se nepočítá.
 - Takový požadavek nemá vlastní PO (stavy PO se nenabízí, PO se k němu nevkládá). Překročení budgetu jen po potvrzení. BO s přiřazenými požadavky nejde smazat.
 - Náklady jdou přiřadit jen na BO ve stavu „PO odesláno“ (`boOpen`); dřívější přiřazení zůstávají.
+- Podmínkou přiřazení je i číslo PL (PL + 6 číslic) v Order no. u BO.
