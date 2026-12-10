@@ -310,10 +310,12 @@
   .suprank>summary{cursor:pointer;list-style:none}
   .suprank>summary:hover{background:#eee8ff}
   .suprank[open]>summary{background:#d9c8ff;font-weight:700}
-  .suppanel>summary{cursor:pointer;list-style:none}
-  .suppanel>summary::-webkit-details-marker{display:none}
-  .suppanel>summary h2::before{content:'▸';display:inline-block;margin-right:8px}
-  .suppanel[open]>summary h2::before{content:'▾'}
+  .anapanel>summary{cursor:pointer;list-style:none}
+  .anapanel>summary::-webkit-details-marker{display:none}
+  .anapanel>summary h2::before{content:'▸';display:inline-block;margin-right:8px}
+  .anapanel[open]>summary h2::before{content:'▾'}
+  .anapanel>summary h2{margin:0;font-size:14px;padding:12px 13px}
+  .anapanel>summary h2 .right{margin-left:10px;font-weight:500;font-size:11px;color:var(--muted)}
   .suprank .tblwrap{margin:0 0 10px 44px;max-height:50vh}
   .sr-c,.sr-e,.sr-p{text-align:right}
   .ireq-pdftext pre{max-height:210px;overflow:auto;background:#f6f7f9;border:1px solid var(--line);
@@ -673,10 +675,10 @@ let usersList=[];      // users (jen pro admina)
 const weekRange=()=>{ const d=new Date(new Date().toISOString().slice(0,10)+'T00:00:00Z'); const dow=(d.getUTCDay()+6)%7;
   const a=new Date(d); a.setUTCDate(d.getUTCDate()-dow); const b=new Date(a); b.setUTCDate(a.getUTCDate()+6);
   const f=x=>x.toISOString().slice(0,10); return {od:f(a),do:f(b)}; };
-let ana=Object.assign(weekRange(),{st:'doručeno',yr:String(new Date().getFullYear()),basis:'datum',scope:'all',recv:true,recOpen:false,supYr:'',supOpen:new Set(),supPanel:false});
+let ana=Object.assign(weekRange(),{st:'doručeno',yr:String(new Date().getFullYear()),basis:'datum',scope:'all',recv:true,recOpen:false,supYr:'',supOpen:new Set(),open:new Set()});
 /* Rozbalení „Jednotlivé záznamy" v Analytice vydrží i po překreslení stránky. */
 document.addEventListener('toggle',e=>{ if(e.target.id==='ana-rec') ana.recOpen=e.target.open; },true);
-document.addEventListener('toggle',e=>{ if(e.target.id==='sup-panel') ana.supPanel=e.target.open; },true);
+document.addEventListener('toggle',e=>{ const d=e.target; if(d.classList&&d.classList.contains('anapanel')){ if(d.open) ana.open.add(d.dataset.pan); else ana.open.delete(d.dataset.pan); } },true);
 document.addEventListener('toggle',e=>{ const d=e.target; if(d.classList&&d.classList.contains('suprank')){ if(d.open) ana.supOpen.add(d.dataset.sup); else ana.supOpen.delete(d.dataset.sup); } },true);
 let tab='pozadavky', authReady=false, dataReady=false, fatalErr='';
 let sort={col:'created',dir:-1};
@@ -1822,6 +1824,8 @@ function anaEvents(){
   }
   return out.sort((a,b)=>b.d.localeCompare(a.d)||String(a.no).localeCompare(String(b.no),'cs',{numeric:true}));
 }
+/* Panely Analytiky jsou sbalené do nadpisu (klik rozbalí); co je otevřené, drží ana.open, ať to přežije překreslení. */
+const anaPanel=(id,title,body)=>`<details class="panel anapanel" data-pan="${id}" ${ana.open.has(id)?'open':''}><summary><h2>${title}</h2></summary><div class="body">${body}</div></details>`;
 /* Žebříček dodavatelů v Analytice: jen požadavky ve stavu PO ve schvalování a dál (starší stavy můžou mít neúplná data).
    Bez BO (to je budget, ne obrat). Objednávka = jedno číslo Order no.; požadavek bez čísla se počítá samostatně. */
 const SUP_RANK_ST=['ve schvalování','odesláno','doručeno'];
@@ -1843,7 +1847,7 @@ function anaSupplierView(){
     <div class="tblwrap"><table><thead><tr><th class="no-sort">Požadavek</th><th class="no-sort">Order no.</th><th class="no-sort">Vytvořeno</th><th class="no-sort">Popis</th><th class="no-sort">Stav</th><th class="no-sort">Cena celkem</th><th class="no-sort">v EUR</th></tr></thead><tbody>
       ${x.list.slice().sort((a,b)=>String(b.created||'').localeCompare(String(a.created||''))).map(r=>`<tr data-a="open" data-v="${r._id}" style="cursor:pointer"><td><b>${esc(r.poradove||'—')}</b></td><td>${esc(r.orderNo||'—')}</td><td>${esc(dateCz(r.created))}</td><td style="white-space:normal;max-width:380px">${esc(String(r.popis||r.duvod||'').slice(0,120))}</td><td>${esc(statusLabel(r.status))}</td><td class="num">${total(r)?num(total(r))+' '+esc(r.mena):'<span class="muted">bez ceny</span>'}</td><td class="num">${num(totalEur(r))} €</td></tr>`).join('')}
     </tbody></table></div></details>`;
-  return `<details class="panel suppanel" id="sup-panel" ${ana.supPanel?'open':''}><summary><h2>Žebříček dodavatelů podle obratu</h2></summary><div class="body">
+  return anaPanel('sup','Žebříček dodavatelů podle obratu',`
     <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
       <div class="f"><label>Rok (podle vytvoření)</label><select id="a-supyr"><option value="">Všechny</option>${years.map(y=>`<option ${yr===y?'selected':''}>${y}</option>`).join('')}</select></div>
       <span class="muted" style="font-size:12px">Jen požadavky ve stavu PO ve schvalování, PO odesláno a doručeno (bez BO). Obrat přepočtený na EUR. Klikni na řádek pro rozpad.</span>
@@ -1852,7 +1856,7 @@ function anaSupplierView(){
     ${sup.map(line).join('')}
     <div class="suprank-h"><span class="sr-n"></span><span class="sr-name">Celkem (${sup.length})</span><span class="sr-c">${sup.reduce((a,x)=>a+x.orders.size,0)}</span><span class="sr-e">${num(sum)} €</span><span class="sr-p"></span></div>`
     :'<p class="muted">Zatím tu není žádný požadavek v těchto stavech.</p>'}
-  </div></details>`;
+  `);
 }
 function anaView(){
   const ev=anaEvents(), lab=statusLabel(ana.st);
@@ -1866,8 +1870,8 @@ function anaView(){
   const days=[...byDay.entries()].map(([k,v])=>[k,v.size]).sort((a,b)=>b[0].localeCompare(a[0]));
   const LIM=300;
   return `
-  <div class="notice">📊 <b>Změny stavu za období.</b> Počítá se podle záznamů v historii požadavků (kdo a kdy stav přepnul). Změny, které se do historie nezapsaly, tady nejsou.</div>
-  <div class="panel"><h2>Sledovaný stav a období</h2><div class="body">
+  ${anaPanel('stav','Změny stavu za období',`
+  <p class="muted" style="margin:0 0 10px">Počítá se podle záznamů v historii požadavků (kdo a kdy stav přepnul). Změny, které se do historie nezapsaly, tady nejsou.</p>
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
       <div class="f"><label>Přepnuto do stavu</label><select id="a-st">${STATUSES.map(s=>`<option value="${esc(s.k)}" ${ana.st===s.k?'selected':''}>${esc(s.label||s.k)}</option>`).join('')}</select></div>
       <div class="f"><label>Od</label><input type="date" id="a-od" value="${esc(ana.od)}"></div>
@@ -1875,8 +1879,8 @@ function anaView(){
       <button class="btn-ghost" data-a="ana-week">Tento týden</button>
       <button class="btn-ghost" data-a="ana-month">Tento měsíc</button>
     </div>
-  </div></div>
-  <div class="panel"><h2>Výsledek — „${esc(lab)}", ${esc(dateCz(ana.od))} – ${esc(dateCz(ana.do))}</h2><div class="body">
+  <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+    <h3 style="margin:0 0 8px;font-size:14px">Výsledek — „${esc(lab)}", ${esc(dateCz(ana.od))} – ${esc(dateCz(ana.do))}</h3>
     <p style="font-size:15px;margin:0 0 10px"><b>${reqs.size}</b> ${reqs.size===1?'požadavek přepnut':(reqs.size>=2&&reqs.size<=4?'požadavky přepnuty':'požadavků přepnuto')} do stavu „${esc(lab)}"${ev.length!==reqs.size?` <span class="muted">(${ev.length} záznamů v historii — některý požadavek se přepnul víckrát)</span>`:''}</p>
     ${ev.length?`
     <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start">
@@ -1889,7 +1893,7 @@ function anaView(){
     <div class="tblwrap"><table><thead><tr><th>Datum</th><th>Kdo</th><th>Požadavek</th><th>Popis</th><th>Záznam v historii</th></tr></thead><tbody>
       ${ev.slice(0,LIM).map(e=>`<tr><td>${esc(dateCz(e.d))}</td><td>${esc(e.kdo)}</td><td><b>${esc(e.no)}</b></td><td style="white-space:normal;max-width:320px">${esc(String(e.popis).slice(0,90))}</td><td style="white-space:normal">${esc(e.txt)}</td></tr>`).join('')}
     </tbody></table></div></details>`:'<p class="muted">V tomhle období žádný požadavek do tohoto stavu přepnutý nebyl.</p>'}
-  </div></div>${anaCostView()}${anaSupplierView()}`;
+  `)}${anaCostView()}${anaSupplierView()}`;
 }
 /* Měsíční náklady podle čísel účtů (v EUR). Měsíc se určuje podle zvoleného data požadavku. */
 const ANA_BASIS={datum:'Termín dodání',created:'Vytvoření požadavku',approvedAt:'Schválení',receivedDate:'Přijetí (doručení)'};
@@ -1927,7 +1931,7 @@ function anaCostView(){
   const n=v=>v?Math.round(v).toLocaleString('cs-CZ'):'<span class="muted">·</span>';
   const sum=a=>a.reduce((x,y)=>x+y,0);
   return `
-  <div class="panel"><h2>Měsíční náklady podle účtů <span class="right">v EUR, ceny v jiných měnách se přepočítají kurzem z Administrace</span></h2><div class="body">
+  ${anaPanel('naklady','Měsíční náklady podle účtů <span class="right">v EUR, ceny v jiných měnách se přepočítají kurzem z Administrace</span>',`
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
       <div class="f"><label>Rok</label><select id="a-yr">${years.map(y=>`<option ${ana.yr===y?'selected':''}>${y}</option>`).join('')}</select></div>
       <div class="f"><label>Měsíc se určuje podle</label><select id="a-basis">${Object.entries(ANA_BASIS).map(([k,l])=>`<option value="${k}" ${ana.basis===k?'selected':''}>${esc(l)}</option>`).join('')}</select></div>
@@ -1940,7 +1944,7 @@ function anaCostView(){
     </tbody></table></div>
     <p class="muted" style="font-size:11.5px;margin:8px 0 0">${nReq} požadavků v roce ${esc(ana.yr)}.${nRecv?` Z toho ${nRecv} doručených je zařazeno podle měsíce doručení.`:''}${noDate?` Dalších ${noDate} nemá zvolené datum (${esc(ANA_BASIS[ana.basis].toLowerCase())}), proto se do přehledu nedostaly.`:''}</p>`
     :`<p class="muted">Pro rok ${esc(ana.yr)} a zvolené nastavení tu nejsou žádné požadavky.${noDate?` (${noDate} požadavků nemá zvolené datum.)`:''}</p>`}
-  </div></div>`;
+  `)}`;
 }
 function adminView(){
   return `
