@@ -304,6 +304,7 @@
   .ireq-empty{padding:26px;text-align:center;color:var(--muted);font-size:12.5px}
   .ireq-pdftext{margin:0 12px 12px;font-size:11.5px}
   .boview{padding:14px}.bogrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.bom{background:#f4f6f9;border-radius:8px;padding:8px 10px}.bom span{display:block;font-size:11px;color:var(--muted)}.bom b{font-size:16px}
+  .bowin{z-index:70;padding-top:84px}.bowin .modal{width:min(1100px,94vw);max-width:94vw;height:auto;max-height:calc(100vh - 110px);margin:0 auto}.bowin .modalbody{overflow:auto}.bowin tbody tr{cursor:pointer}.bowin input{width:auto}.bochoose{width:100%;text-align:left}
   .bobar{display:flex;height:9px;border-radius:5px;background:#e8ecf2;overflow:hidden;margin:10px 0}.bopick{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:10px;display:flex;flex-direction:column;gap:6px}.bopick label{font-size:12.5px}.bopick input{width:auto}
   .ana-rec{margin:16px 0 0}
   .ana-rec>summary{cursor:pointer;font-size:13px;font-weight:700;margin-bottom:6px}
@@ -1539,8 +1540,25 @@ function boField(r){
   const po=cur?`<span class="muted" style="font-size:11.5px">PO má BO: ${esc(cur.orderNo||'číslo PO zatím nevyplněné')} · ${boDrawn(r)?'částka je vyčerpaná':'částka je rezervovaná, vyčerpá se dodacím listem / protokolem'}</span>`:'';
   if(!P().edit) return `<div class="f span2"><label>Čerpat z BO</label><div class="ro">${cur?esc(cur.poradove):'<span class="muted">—</span>'}</div>${po}</div>`;
   const locked=!cur&&r.status!=='schváleno';
-  const opts=boList().filter(b=>b===cur||boFits(b,r));
-  return `<div class="f span2"><label>Čerpat z BO</label><select id="e-boid" ${locked?'disabled':''}><option value="">${locked?'Nejdřív musí být ve stavu schváleno':opts.length?'— nečerpat z BO —':'— žádná BO s odeslaným PO a číslem PL pro tohoto dodavatele —'}</option>${locked?'':opts.map(b=>`<option value="${b._id}" ${cur===b?'selected':''}>${esc(boLabel(b))}</option>`).join('')}</select>${po}</div>`;
+  return `<div class="f span2"><label>Čerpat z BO</label><input type="hidden" id="e-boid" value="${esc(cur?cur._id:'')}"><button type="button" class="btn-ghost bochoose" data-a="bo-choose" ${locked?'disabled':''}>${locked?'Nejdřív musí být ve stavu schváleno':cur?esc(cur.poradove+' · '+String(cur.popis||cur.duvod||'').slice(0,30)):'Vybrat BO…'}</button>${po}</div>`;
+}
+/* Okno s výběrem BO. Vrací id vybrané BO, '' = nečerpat, null = zrušeno. Požadavek smí být jen v jedné BO. */
+function boChoose(list,curId,sub){
+  return new Promise(res=>{
+    const w=document.createElement('div'); w.className='overlay bowin';
+    const row=b=>{const s=boSums(b);return `<tr><td><input type="checkbox" value="${esc(b._id)}" ${b._id===curId?'checked':''}></td><td><b>${esc(b.poradove)}</b></td><td style="white-space:normal">${esc(String(b.popis||b.duvod||'').slice(0,80))}</td><td>${esc(b.dodavatel||'—')}</td><td>${esc(b.orderNo||'—')}</td><td class="num">${num(s.budget)}</td><td class="num">${num(s.drawn)}</td><td class="num">${num(s.res)}</td><td class="num" style="font-weight:600;color:${s.left<0?'#c0392b':'#1f7a46'}">${num(s.left)} ${esc(b.mena)}</td></tr>`;};
+    w.innerHTML=`<div class="modal"><h3>Čerpat z BO<button type="button" class="x">✕</button></h3><div class="modalbody"><div class="boview">
+      <p class="muted" style="margin:0 0 8px">${esc(sub)}</p>
+      ${list.length?`<div class="tblwrap"><table><thead><tr><th class="no-sort"></th><th class="no-sort">BO</th><th class="no-sort">Popis</th><th class="no-sort">Dodavatel</th><th class="no-sort">Číslo PL</th><th class="no-sort">Budget</th><th class="no-sort">Vyčerpáno</th><th class="no-sort">Rezervováno</th><th class="no-sort">Zbývá</th></tr></thead><tbody>${list.map(row).join('')}</tbody></table></div>`:`<p>Žádná BO se nenabízí. ${esc(boNeed)} a mít stejného dodavatele jako požadavek.</p>`}
+      </div></div><div class="foot"><div class="r"><button type="button" class="btn-ghost no">Zrušit</button><button type="button" class="btn-primary yes">Potvrdit</button></div></div></div>`;
+    const done=v=>{w.remove();res(v);};
+    const boxes=[...w.querySelectorAll('input[type=checkbox]')];
+    boxes.forEach(c=>c.onchange=()=>{ if(c.checked) boxes.forEach(o=>{ if(o!==c) o.checked=false; }); });
+    w.querySelectorAll('tbody tr').forEach(tr=>tr.onclick=e=>{ if(e.target.tagName!=='INPUT') tr.querySelector('input').click(); });
+    w.querySelector('.x').onclick=w.querySelector('.no').onclick=()=>done(null);
+    w.querySelector('.yes').onclick=()=>done(boxes.find(c=>c.checked)?.value||'');
+    document.body.appendChild(w);
+  });
 }
 function mgrPanel(){
   const n=mgrSel.size;
@@ -1552,7 +1570,7 @@ function mgrPanel(){
   return `<div class="panel mgrbox">
     <h2>⚙ Správa požadavků <span class="right">vybráno: ${n}</span></h2>
     <div class="mgrhint">Vyplň jen políčka, která chceš změnit — <b>prázdná se ignorují</b> a u vybraných řádků zůstanou beze změny. Zaškrtni řádky v tabulce a dej <b>Použít na vybrané</b>.</div>${mixNote}
-    ${boList().length?`<div class="inline" style="padding:0 12px 10px"><b style="font-size:12px">Čerpat z BO</b><select id="m-bo" data-mg="boId" style="max-width:480px"><option value="">— vyber BO —</option>${boList().map(b=>`<option value="${b._id}" ${mgr.boId===b._id?'selected':''}>${esc(boLabel(b)+' · '+(b.dodavatel||''))}</option>`).join('')}</select><button class="btn-ghost" data-a="bo-bulk">Přiřadit k BO</button></div>`:''}
+    ${boList().length?`<div class="inline" style="padding:0 12px 10px"><b style="font-size:12px">Čerpat z BO</b><button class="btn-ghost" data-a="bo-bulk">Vybrat BO a přiřadit</button></div>`:''}
     <div class="mgrgrid">
       <div class="mgrpair"><label>Req no.<input id="m-reqno" data-mg="reqNo" value="${esc(mgr.reqNo)}" placeholder="číslo requestu"></label><label>Stav<select id="m-status" data-mg="status"><option value="">— neměnit —</option>${stList().map(s=>`<option value="${esc(s.k)}" ${mgr.status===s.k?'selected':''}>${esc(s.label||s.k)}</option>`).join('')}</select></label></div>
       <div class="mgrpair"><div class="mgrf">Order no.<div class="inline"><input id="m-orderno" data-mg="orderNo" value="${esc(mgr.orderNo)}" placeholder="číslo objednávky">${mgrFileBtn('po')}</div>${mgrFileChip('po')}</div><label>Datum přijetí<input id="m-date" type="date" data-mg="recvDate" value="${esc(mgr.recvDate)}"></label></div>
@@ -3577,7 +3595,8 @@ async function act(a,v,el,ev){
     case 'bo-pick': if(boPick){ if(el.checked) boPick.sel.add(v); else boPick.sel.delete(v); } return;
     case 'bo-add':{ if(!boPick) return; const bo=rows.find(x=>x._id===boPick.id); const list=rows.filter(x=>boPick.sel.has(x._id)); if(!list.length){ toast('Nejdřív zaškrtni požadavky.','err'); return; } if(await boAssign(list,bo)) boPick=null; renderKeepScroll(); return; }
     case 'bo-remove':{ if(!P().edit) return; const x=rows.find(q=>q._id===v), bo=boOf(x); if(!bo) return; if(!await askYes(`Odebrat ${x.poradove} z ${bo.poradove}? Částka se do BO vrátí.`,{title:'Čerpání z BO',ok:'Odebrat'})) return; try{ await updateDoc(doc(db,'requests',v),{boId:'',hist:(x.hist||[]).concat(`${today()} · ${me.name} · odebrán z ${bo.poradove}`)}); }catch(e){ toast(e.message,'err'); } renderKeepScroll(); return; }
-    case 'bo-bulk':{ const bo=rows.find(x=>x._id===mgr.boId); if(!bo){ toast('Vyber BO.','err'); return; } const sel=rows.filter(x=>mgrSel.has(x._id)); if(!sel.length){ toast('Nejdřív zaškrtni požadavky.','err'); return; } if(await boAssign(sel,bo)) mgrSel.clear(); render(); return; }
+    case 'bo-bulk':{ const sel=rows.filter(x=>mgrSel.has(x._id)); if(!sel.length){ toast('Nejdřív zaškrtni požadavky.','err'); return; } const ok=sel.filter(boAssignable); const id=await boChoose(boList().filter(b=>ok.some(r=>boFits(b,r))),'',`Vybráno ${czCount(sel.length)}, přiřadit jde ${ok.length} (jen schválené a ještě bez BO).`); if(!id) return; const bo=rows.find(x=>x._id===id); if(await boAssign(sel,bo)) mgrSel.clear(); render(); return; }
+    case 'bo-choose':{ if(!editing||!P().edit) return; collect(); const cur=boOf(editing); const list=boList().filter(b=>boFits(b,editing)); if(cur&&!list.includes(cur)) list.unshift(cur); const id=await boChoose(list,cur?cur._id:'',`${editing.poradove} · ${num(total(editing))} ${editing.mena} · zaškrtnout jde jen jednu BO. Změna se uloží tlačítkem „Uložit změny".`); if(id===null||!editing) return; const el2=document.getElementById('e-boid'); if(el2) el2.value=id; editing.boId=id; renderKeepScroll(); return; }
     case 'mgr-apply': await mgrApply(false); return;
     case 'mgr-receive': await mgrApply(true); return;
     case 'dlg-yes':{
