@@ -1194,7 +1194,7 @@ function visibleRows(){
   if(cf.celkem)   r=r.filter(x=>has(totalEur(x),cf.celkem));
   if(cf.dodavatel)r=r.filter(x=>has(x.dodavatel,cf.dodavatel));
   if(cf.vyrobce)  r=r.filter(x=>has(x.vyrobce,cf.vyrobce));
-  if(cf.objednavka)r=r.filter(x=>has(ORD_FIELDS.map(([k])=>x[k]||'').join(' '),cf.objednavka));
+  if(cf.objednavka)r=r.filter(x=>has(ORD_FIELDS.map(([k])=>x[k]||'').concat(boOf(x)?.poradove||'').join(' '),cf.objednavka));
   if(cf.datum){ const dq=cf.datum.toLowerCase().replace(/\s/g,'');
     r=r.filter(x=>((dateCz(x.datum)+' '+(x.datum||'')).toLowerCase().replace(/\s/g,'')).includes(dq)); }
   if(cf.zadal)    r=r.filter(x=>has(x.authorName,cf.zadal));
@@ -1324,7 +1324,7 @@ function listView(){
         ${th('priorita','Priorita')}${th('mnozstvi','Množ.')}${th('cena','Cena / ks')}
         ${th('total','Cena celkem')}${th('celkem','Celkem EUR')}${th('dodavatel','Dodavatel')}${th('vyrobce','Výrobce')}${th('ucet','Účet')}${th('usek','Linka / stroj')}
         ${th('datum','Dodání')}<th class="no-sort" data-col="objednavka">Objednávka</th><th class="no-sort" data-col="prijato">Přijato</th>${tab==='bo'?'':'<th class="no-sort" data-col="minmax">MIN/MAX</th>'}<th class="no-sort" data-col="odkaz">Odkaz</th>
-        ${th('authorName','Zadal')}${tab==='bo'?'':th('approvedBy','Schválil')}${tab==='bo'?'<th class="no-sort">Vyčerpáno</th><th class="no-sort">Rezervováno</th><th class="no-sort">Zbývá</th>':'<th class="no-sort">BO</th>'}<th class="no-sort" data-col="vymaz">Výmaz řádku</th>
+        ${th('authorName','Zadal')}${tab==='bo'?'':th('approvedBy','Schválil')}${tab==='bo'?'<th class="no-sort">Vyčerpáno</th><th class="no-sort">Rezervováno</th><th class="no-sort">Zbývá</th>':''}<th class="no-sort" data-col="vymaz">Výmaz řádku</th>
       </tr>
       <tr class="colf">
         ${manage.on?'<th></th>':''}
@@ -1348,7 +1348,7 @@ function listView(){
         <th data-col="prijato"></th>${tab==='bo'?'':'<th data-col="minmax"></th>'}<th data-col="odkaz"></th>
         <th data-col="authorName"><input data-cf="zadal" value="${esc(filters.col.zadal)}"></th>
         ${tab==='bo'?'':`<th data-col="approvedBy"><input data-cf="schvalil" value="${esc(filters.col.schvalil)}"></th>`}
-        ${tab==='bo'?'<th></th><th></th><th></th>':'<th></th>'}
+        ${tab==='bo'?'<th></th><th></th><th></th>':''}
         <th data-col="vymaz"></th>
       </tr></thead>
       <tbody>
@@ -1376,7 +1376,7 @@ function listView(){
           <td data-col="ucet" class="hide-mobile" data-label="Účet">${r.ucet?`<b>${esc(r.ucet)}</b>`:'<span class="muted">—</span>'}</td>
           <td data-col="usek" data-label="Linka / stroj">${r.usek?`<b>${esc(r.usek)}</b>${r.stroj?`<div class="muted" style="font-size:10.5px">${esc(r.stroj)}</div>`:''}`:'<span class="muted">—</span>'}</td>
           <td data-col="datum" class="${(late||(dst&&dst.late))?'late':''}" data-label="Dodání" ${inlineD?'onclick="event.stopPropagation()"':''}>${inlineD?`<input type="date" class="row-datum" data-id="${r._id}" value="${esc(r.datum||'')}" title="Termín dodání" style="width:128px;font-size:12px;padding:2px 4px;${dst?'background:#fff':'background:transparent;border-color:transparent;box-shadow:none'}">${late?' ⚠':''}${dst?`<div style="font-size:11px" class="late">${dst.late?`⚠ chybí termín (měl být do ${esc(dateCz(dst.due))})`:`doplnit do ${esc(dateCz(dst.due))}`}</div>`:''}`:r.datum?esc(dateCz(r.datum))+(late?' ⚠':''):dst?(dst.late?`⚠ chybí termín (měl být do ${esc(dateCz(dst.due))})`:`<span class="late">doplnit do ${esc(dateCz(dst.due))}</span>`):'<span class="muted">—</span>'}</td>
-          <td data-col="objednavka" class="hide-mobile ordcell" data-label="Objednávka">${ORD_FIELDS.some(([k])=>r[k])?ORD_FIELDS.filter(([k])=>r[k]).map(([k,l])=>`<div>${l} ${esc(r[k])}</div>`).join(''):'<span class="muted">—</span>'}</td>
+          <td data-col="objednavka" class="hide-mobile ordcell" data-label="Objednávka">${ORD_FIELDS.some(([k])=>r[k])||boOf(r)?ORD_FIELDS.filter(([k])=>r[k]).map(([k,l])=>`<div>${l} ${esc(r[k])}</div>`).join('')+(boOf(r)?`<div><b>${esc(boOf(r).poradove)}</b></div>`:''):'<span class="muted">—</span>'}</td>
           <td data-col="prijato" class="num hide-mobile" data-label="Přijato">${(r.receivedQty!==undefined&&r.receivedQty!=='')?`<b>${esc(r.receivedQty)}</b> / ${esc(r.mnozstvi||0)}${r.receivedDate?`<div class="muted" style="font-size:10px">${esc(dateCz(r.receivedDate))}</div>`:''}`:'<span class="muted">—</span>'}</td>
           ${tab==='bo'?'':`<td data-col="minmax" class="num hide-mobile ${(Number(r.min)||0)>0&&(Number(r.mnozstvi)||0)<Number(r.min)?'stock-warn':''}" data-label="MIN/MAX">${(r.min||r.max)?`${r.min||0} / ${r.max||0}`:'<span class="muted">—</span>'}</td>`}
           <td data-col="odkaz" class="hide-mobile" data-label="Odkaz">${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">↗ odkaz</a>`:''}${(r.files&&r.files.length)?`${r.url?'<br>':''}<span class="clip" title="Přílohy: ${r.files.length}">📎 ${r.files.length}</span>`:''}${(!r.url&&!(r.files&&r.files.length))?'<span class="muted">—</span>':''}</td>
@@ -1385,7 +1385,7 @@ function listView(){
           ${boCells(r)}
           <td data-col="vymaz" class="hide-mobile" data-label="Výmaz řádku">${r.bo&&r.status!=='uzavřeno'&&P().edit?`<button class="rowbtn" data-a="bo-close" data-v="${r._id}" title="Uzavřít BO – dál z ní nepůjde čerpat">Deaktivovat</button> `:''}<button class="rowbtn no" data-a="del" data-v="${r._id}" ${r.status==='doručeno'?'disabled title="Doručený požadavek nelze smazat (ochrana proti omylu)"':(P().del?'':'disabled title="Mazat požadavky může jen skladník/admin"')}>Smazat</button></td>
         </tr>`;}).join('')
-      :`<tr><td colspan="${manage.on?25:24}" class="empty">Žádné požadavky neodpovídají filtru.</td></tr>`}
+      :`<tr><td colspan="${manage.on?24:23}" class="empty">Žádné požadavky neodpovídají filtru.</td></tr>`}
       </tbody>
     </table></div>
   </div>`;
@@ -1544,9 +1544,9 @@ async function handleFiles(fileList,cat){
   await handleFilesBase(fileList,cat);
   if(id&&cat==='dodaci') await boAfterDelivery(id);
 }
-/* Buňky navíc v seznamu: u BO zůstatky, u požadavku číslo BO. */
+/* Buňky navíc v seznamu BO: zůstatky. */
 function boCells(r){
-  if(tab!=='bo'){ const b=boOf(r); return `<td data-label="BO">${b?esc(b.poradove):'<span class="muted">—</span>'}</td>`; }
+  if(tab!=='bo') return '';   // číslo BO se píše do sloupce Objednávka
   const s=boSums(r), td=(l,v,col)=>`<td class="num" data-label="${l}"${col?` style="color:${col};font-weight:600"`:''}>${num(v)} ${esc(r.mena)}</td>`;
   return td('Vyčerpáno',s.drawn)+td('Rezervováno',s.res)+td('Zbývá',s.left,s.left<0?'#c0392b':'#1f7a46');
 }
