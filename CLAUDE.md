@@ -900,4 +900,4 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - Import požadavků: při vodorovném posunu stojí vlevo zaškrtávátko, Skladové č. a Popis (position:sticky, pevné šířky 34/110/300 px – při změně pořadí prvních tří sloupců upravit i CSS `.ireq-tbl th:nth-child(1..3)`).
 - Import požadavků: řádek jde označit kliknutím (třída `irpick`, `impReq.picked`) a podbarvuje se pod myší – stejné barvy jako hlavní seznam.
 - Uživatele nejde zakládat z aplikace (formulář odebrán na přání uživatele): účty se zakládají ve Firebase → Authentication, profil `users/{uid}` vznikne sám při prvním přihlášení.
-- Analytika: **Žebříček dodavatelů** (`anaSupplierView`) – jen stavy ve schvalování/odesláno/doručeno, bez BO, řazeno podle obratu v EUR, objednávka = unikátní Order no. (bez čísla = 1 požadavek), řádek se rozklikne na požadavky.
+- Analytika: **Žebříček dodavatelů** (`anaSupplierView`) – jen stavy ve schvalování/odesláno/doručeno, bez BO, řazeno podle obratu v EUR, objednávka = unikátní Order no. (bez čísla = 1 požadavek), řádek se rozklikne na požadavky. Celý panel je sbalený do modrého nadpisu (klik rozbalí, `ana.supPanel`).

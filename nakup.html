@@ -310,6 +310,10 @@
   .suprank>summary{cursor:pointer;list-style:none}
   .suprank>summary:hover{background:#eee8ff}
   .suprank[open]>summary{background:#d9c8ff;font-weight:700}
+  .suppanel>summary{cursor:pointer;list-style:none}
+  .suppanel>summary::-webkit-details-marker{display:none}
+  .suppanel>summary h2::before{content:'▸';display:inline-block;margin-right:8px}
+  .suppanel[open]>summary h2::before{content:'▾'}
   .suprank .tblwrap{margin:0 0 10px 44px;max-height:50vh}
   .sr-c,.sr-e,.sr-p{text-align:right}
   .ireq-pdftext pre{max-height:210px;overflow:auto;background:#f6f7f9;border:1px solid var(--line);
@@ -669,9 +673,10 @@ let usersList=[];      // users (jen pro admina)
 const weekRange=()=>{ const d=new Date(new Date().toISOString().slice(0,10)+'T00:00:00Z'); const dow=(d.getUTCDay()+6)%7;
   const a=new Date(d); a.setUTCDate(d.getUTCDate()-dow); const b=new Date(a); b.setUTCDate(a.getUTCDate()+6);
   const f=x=>x.toISOString().slice(0,10); return {od:f(a),do:f(b)}; };
-let ana=Object.assign(weekRange(),{st:'doručeno',yr:String(new Date().getFullYear()),basis:'datum',scope:'all',recv:true,recOpen:false,supYr:'',supOpen:new Set()});
+let ana=Object.assign(weekRange(),{st:'doručeno',yr:String(new Date().getFullYear()),basis:'datum',scope:'all',recv:true,recOpen:false,supYr:'',supOpen:new Set(),supPanel:false});
 /* Rozbalení „Jednotlivé záznamy" v Analytice vydrží i po překreslení stránky. */
 document.addEventListener('toggle',e=>{ if(e.target.id==='ana-rec') ana.recOpen=e.target.open; },true);
+document.addEventListener('toggle',e=>{ if(e.target.id==='sup-panel') ana.supPanel=e.target.open; },true);
 document.addEventListener('toggle',e=>{ const d=e.target; if(d.classList&&d.classList.contains('suprank')){ if(d.open) ana.supOpen.add(d.dataset.sup); else ana.supOpen.delete(d.dataset.sup); } },true);
 let tab='pozadavky', authReady=false, dataReady=false, fatalErr='';
 let sort={col:'created',dir:-1};
@@ -1838,7 +1843,7 @@ function anaSupplierView(){
     <div class="tblwrap"><table><thead><tr><th class="no-sort">Požadavek</th><th class="no-sort">Order no.</th><th class="no-sort">Vytvořeno</th><th class="no-sort">Popis</th><th class="no-sort">Stav</th><th class="no-sort">Cena celkem</th><th class="no-sort">v EUR</th></tr></thead><tbody>
       ${x.list.slice().sort((a,b)=>String(b.created||'').localeCompare(String(a.created||''))).map(r=>`<tr data-a="open" data-v="${r._id}" style="cursor:pointer"><td><b>${esc(r.poradove||'—')}</b></td><td>${esc(r.orderNo||'—')}</td><td>${esc(dateCz(r.created))}</td><td style="white-space:normal;max-width:380px">${esc(String(r.popis||r.duvod||'').slice(0,120))}</td><td>${esc(statusLabel(r.status))}</td><td class="num">${total(r)?num(total(r))+' '+esc(r.mena):'<span class="muted">bez ceny</span>'}</td><td class="num">${num(totalEur(r))} €</td></tr>`).join('')}
     </tbody></table></div></details>`;
-  return `<div class="panel"><h2>Žebříček dodavatelů podle obratu</h2><div class="body">
+  return `<details class="panel suppanel" id="sup-panel" ${ana.supPanel?'open':''}><summary><h2>Žebříček dodavatelů podle obratu</h2></summary><div class="body">
     <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
       <div class="f"><label>Rok (podle vytvoření)</label><select id="a-supyr"><option value="">Všechny</option>${years.map(y=>`<option ${yr===y?'selected':''}>${y}</option>`).join('')}</select></div>
       <span class="muted" style="font-size:12px">Jen požadavky ve stavu PO ve schvalování, PO odesláno a doručeno (bez BO). Obrat přepočtený na EUR. Klikni na řádek pro rozpad.</span>
@@ -1847,7 +1852,7 @@ function anaSupplierView(){
     ${sup.map(line).join('')}
     <div class="suprank-h"><span class="sr-n"></span><span class="sr-name">Celkem (${sup.length})</span><span class="sr-c">${sup.reduce((a,x)=>a+x.orders.size,0)}</span><span class="sr-e">${num(sum)} €</span><span class="sr-p"></span></div>`
     :'<p class="muted">Zatím tu není žádný požadavek v těchto stavech.</p>'}
-  </div></div>`;
+  </div></details>`;
 }
 function anaView(){
   const ev=anaEvents(), lab=statusLabel(ana.st);
