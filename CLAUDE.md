@@ -917,3 +917,4 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - Správa BO se otevírá vždy s vymazanými filtry i obdobím; filtry ostatních záložek se po odchodu vrátí.
 
 - Žebříček dodavatelů (Analytika): když požadavek nemá dodavatele, počítá se pod výrobcem (jen v žebříčku, data se nemění).
+- Řádek „— bez dodavatele —“ je v žebříčku vždy první, bez pořadového čísla a nepočítá se do počtu dodavatelů.

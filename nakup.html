@@ -2013,10 +2013,11 @@ function anaSupplierView(){
     const x=m.get(k);
     x.eur+=totalEur(r); x.list.push(r); x.orders.add(boOf(r)?'bo:'+r.boId:(String(r.orderNo||'').trim()||r._id));
   });
-  const sup=[...m.values()].sort((a,b)=>b.eur-a.eur||a.name.localeCompare(b.name,'cs'));
+  const sup=[...m.values()].sort((a,b)=>(a.k?1:0)-(b.k?1:0)||b.eur-a.eur||a.name.localeCompare(b.name,'cs'));   // bez dodavatele vždy nahoře, mimo pořadí
+  const noSup=sup.length&&!sup[0].k?1:0;
   const sum=sup.reduce((a,x)=>a+x.eur,0);
   const line=(x,i)=>`<details class="suprank" data-sup="${esc(x.k)}" ${ana.supOpen.has(x.k)?'open':''}>
-    <summary><span class="sr-n">${i+1}.</span><span class="sr-name">${esc(x.name)}</span><span class="sr-c">${x.orders.size}</span><span class="sr-e">${num(x.eur)} €</span><span class="sr-p">${sum?num(x.eur/sum*100,1):'0'} %</span></summary>
+    <summary><span class="sr-n">${x.k?i+1-noSup+'.':''}</span><span class="sr-name">${esc(x.name)}</span><span class="sr-c">${x.orders.size}</span><span class="sr-e">${num(x.eur)} €</span><span class="sr-p">${sum?num(x.eur/sum*100,1):'0'} %</span></summary>
     <div class="tblwrap"><table><thead><tr><th class="no-sort">Požadavek</th><th class="no-sort">Order no.</th><th class="no-sort">Vytvořeno</th><th class="no-sort">Popis</th><th class="no-sort">Stav</th><th class="no-sort">Cena celkem</th><th class="no-sort">v EUR</th></tr></thead><tbody>
       ${x.list.slice().sort((a,b)=>String(b.created||'').localeCompare(String(a.created||''))).map(r=>`<tr data-a="open" data-v="${r._id}" style="cursor:pointer"><td><b>${esc(r.poradove||'—')}</b></td><td>${esc(r.orderNo||'—')}</td><td>${esc(dateCz(r.created))}</td><td style="white-space:normal;max-width:380px">${esc(String(r.popis||r.duvod||'').slice(0,120))}</td><td>${esc(statusLabel(r.status))}</td><td class="num">${total(r)?num(total(r))+' '+esc(r.mena):'<span class="muted">bez ceny</span>'}</td><td class="num">${num(totalEur(r))} €</td></tr>`).join('')}
     </tbody></table></div></details>`;
@@ -2027,7 +2028,7 @@ function anaSupplierView(){
     </div>
     ${sup.length?`<div class="suprank-h"><span class="sr-n">#</span><span class="sr-name">Dodavatel</span><span class="sr-c">Objednávek</span><span class="sr-e">Obrat</span><span class="sr-p">Podíl</span></div>
     ${sup.map(line).join('')}
-    <div class="suprank-h"><span class="sr-n"></span><span class="sr-name">Celkem (${sup.length})</span><span class="sr-c">${sup.reduce((a,x)=>a+x.orders.size,0)}</span><span class="sr-e">${num(sum)} €</span><span class="sr-p"></span></div>`
+    <div class="suprank-h"><span class="sr-n"></span><span class="sr-name">Celkem (${sup.length-noSup})</span><span class="sr-c">${sup.reduce((a,x)=>a+x.orders.size,0)}</span><span class="sr-e">${num(sum)} €</span><span class="sr-p"></span></div>`
     :'<p class="muted">Zatím tu není žádný požadavek v těchto stavech.</p>'}
   `);
 }
