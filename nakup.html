@@ -1452,11 +1452,13 @@ function boSums(bo){
 const boSupKey = t => supNorm(canonSupplier(t))||String(t||'').trim().toLowerCase();
 const boFits = (bo,r) => !String(r.dodavatel||'').trim() || boSupKey(bo.dodavatel)===boSupKey(r.dodavatel);
 const boAssignable = r => !r.bo && r.status==='schváleno' && !boOf(r);
-const boList = () => rows.filter(x=>x.bo&&x.status!=='zamítnuto');
+const boOpen = bo => bo.status==='odesláno';   // náklady jdou přiřadit jen na BO s odeslaným PO
+const boList = () => rows.filter(x=>x.bo&&boOpen(x));
 const boLabel = bo => `${bo.poradove} · ${String(bo.popis||bo.duvod||'').slice(0,40)} · zbývá ${num(boSums(bo).left)} ${bo.mena}`;
 const boOverText = (bo,add) => `Budget ${bo.poradove} se tím překročí.\n\nZbývá: ${num(boSums(bo).left)} ${bo.mena}\nPřiřazujete: ${num(add)} ${bo.mena}\n\nPřiřadit i tak?`;
 async function boAssign(list,bo){
   if(!P().edit||!bo) return false;
+  if(!boOpen(bo)){ await info(`Na ${bo.poradove} zatím nejde přiřazovat, BO musí být ve stavu „PO odesláno".`); return false; }
   const ok=list.filter(r=>boAssignable(r)&&boFits(bo,r));
   const skip=list.filter(r=>!ok.includes(r)).map(r=>`${r.poradove}: ${r.status!=='schváleno'?'není ve stavu schváleno':boOf(r)?'už je v '+boOf(r).poradove:'jiný dodavatel'}`);
   const skipTxt=skip.length?`\n\nPřeskočí se:\n${skip.slice(0,20).join('\n')}`:'';
@@ -1481,6 +1483,7 @@ async function boCheckSave(){
   const bo=boOf(editing), prev=boOf(old);
   const note=t=>{ editing.hist=(editing.hist||[]).concat(`${today()} · ${me.name} · ${t}`); };
   if(!bo){ if(prev) note('odebrán z '+prev.poradove); return true; }
+  if(!boOpen(bo)){ await info(`Na ${bo.poradove} nejde přiřadit, BO musí být ve stavu „PO odesláno".`); return false; }
   if(editing.status!=='schváleno'){ await info('K BO jde přiřadit jen požadavek ve stavu „schváleno".'); return false; }
   if(!boFits(bo,editing)){ await info(`${bo.poradove} je pro dodavatele ${bo.dodavatel||'—'}, požadavek má ${editing.dodavatel}.`); return false; }
   const add=boVal(editing,bo.mena);
@@ -1522,7 +1525,8 @@ function boDrawView(bo){
     <div class="bogrid">${m('Budget',s.budget)}${m('Vyčerpáno',s.drawn)}${m('Rezervováno',s.res)}${m('Zbývá',s.left,s.left<0?'#c0392b':'#1f7a46')}</div>
     <div class="bobar"><i style="width:${pct(s.drawn)}%;background:#1b4b8f"></i><i style="width:${pct(s.res)}%;background:#85b7eb"></i></div>
     ${s.list.length?`<div class="tblwrap"><table><thead><tr><th class="no-sort">Požadavek</th><th class="no-sort">Popis</th><th class="no-sort">Stav</th><th class="no-sort">Čerpání</th><th class="no-sort">Částka</th>${edit?'<th class="no-sort"></th>':''}</tr></thead><tbody>${s.list.map(tr).join('')}</tbody></table></div>`:'<p class="muted">K této BO zatím není přiřazený žádný požadavek.</p>'}
-    ${edit?(pick?`<div class="bopick"><b>Schválené požadavky od dodavatele ${esc(bo.dodavatel||'—')}</b>
+    ${edit&&!boOpen(bo)?'<p class="muted">Přiřazovat náklady půjde, až bude BO ve stavu „PO odesláno".</p>':''}
+    ${edit&&boOpen(bo)?(pick?`<div class="bopick"><b>Schválené požadavky od dodavatele ${esc(bo.dodavatel||'—')}</b>
       ${free.length?free.map(r=>`<label><input type="checkbox" data-a="bo-pick" data-v="${r._id}" ${pick.sel.has(r._id)?'checked':''}> <b>${esc(r.poradove)}</b> ${esc(String(r.popis||r.duvod||'').slice(0,70))} — ${total(r)?num(boVal(r,c))+' '+esc(c):'bez ceny'}</label>`).join(''):'<p class="muted">Žádný volný schválený požadavek tohoto dodavatele.</p>'}
       <div><button class="btn-primary" data-a="bo-add">Přiřadit vybrané</button> <button class="btn-ghost" data-a="bo-picker">Zavřít</button></div></div>`
     :'<button class="btn-ghost" data-a="bo-picker">+ Přidat existující požadavky</button>'):''}
@@ -1535,7 +1539,7 @@ function boField(r){
   if(!P().edit) return `<div class="f span2"><label>Čerpat z BO</label><div class="ro">${cur?esc(cur.poradove):'<span class="muted">—</span>'}</div>${po}</div>`;
   const locked=!cur&&r.status!=='schváleno';
   const opts=boList().filter(b=>b===cur||boFits(b,r));
-  return `<div class="f span2"><label>Čerpat z BO</label><select id="e-boid" ${locked?'disabled':''}><option value="">${locked?'Nejdřív musí být ve stavu schváleno':opts.length?'— nečerpat z BO —':'— žádná BO pro tohoto dodavatele —'}</option>${locked?'':opts.map(b=>`<option value="${b._id}" ${cur===b?'selected':''}>${esc(boLabel(b))}</option>`).join('')}</select>${po}</div>`;
+  return `<div class="f span2"><label>Čerpat z BO</label><select id="e-boid" ${locked?'disabled':''}><option value="">${locked?'Nejdřív musí být ve stavu schváleno':opts.length?'— nečerpat z BO —':'— žádná BO s odeslaným PO pro tohoto dodavatele —'}</option>${locked?'':opts.map(b=>`<option value="${b._id}" ${cur===b?'selected':''}>${esc(boLabel(b))}</option>`).join('')}</select>${po}</div>`;
 }
 function mgrPanel(){
   const n=mgrSel.size;

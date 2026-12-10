@@ -907,3 +907,4 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - Přiřadit jde jen požadavek ve stavu „schváleno“ a stejného dodavatele (prázdný se doplní z BO): pole v okně požadavku, karta „Čerpání“ v BO, hromadně ve Správě požadavků.
 - Čerpání potvrzuje příloha `dodaci` (dodací list / předávací protokol) → stav „doručeno“. Bez ní jen rezervace; zamítnuté se nepočítá.
 - Takový požadavek nemá vlastní PO (stavy PO se nenabízí, PO se k němu nevkládá). Překročení budgetu jen po potvrzení. BO s přiřazenými požadavky nejde smazat.
+- Náklady jdou přiřadit jen na BO ve stavu „PO odesláno“ (`boOpen`); dřívější přiřazení zůstávají.
