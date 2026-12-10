@@ -305,6 +305,13 @@
   .ireq-pdftext{margin:0 12px 12px;font-size:11.5px}
   .ana-rec{margin:16px 0 0}
   .ana-rec>summary{cursor:pointer;font-size:13px;font-weight:700;margin-bottom:6px}
+  .suprank-h,.suprank>summary{display:grid;grid-template-columns:44px minmax(0,1fr) 100px 150px 70px;gap:8px;align-items:center;padding:7px 10px;border-bottom:1px solid var(--line);font-size:13px}
+  .suprank-h{font-weight:700;background:#f4f6f9}
+  .suprank>summary{cursor:pointer;list-style:none}
+  .suprank>summary:hover{background:#eee8ff}
+  .suprank[open]>summary{background:#d9c8ff;font-weight:700}
+  .suprank .tblwrap{margin:0 0 10px 44px;max-height:50vh}
+  .sr-c,.sr-e,.sr-p{text-align:right}
   .ireq-pdftext pre{max-height:210px;overflow:auto;background:#f6f7f9;border:1px solid var(--line);
     border-radius:6px;padding:9px;white-space:pre-wrap;font-size:11px;margin:6px 0 0}
   @media(max-width:900px){ .ireq-form{grid-template-columns:repeat(2,1fr)} }
@@ -662,9 +669,10 @@ let usersList=[];      // users (jen pro admina)
 const weekRange=()=>{ const d=new Date(new Date().toISOString().slice(0,10)+'T00:00:00Z'); const dow=(d.getUTCDay()+6)%7;
   const a=new Date(d); a.setUTCDate(d.getUTCDate()-dow); const b=new Date(a); b.setUTCDate(a.getUTCDate()+6);
   const f=x=>x.toISOString().slice(0,10); return {od:f(a),do:f(b)}; };
-let ana=Object.assign(weekRange(),{st:'doručeno',yr:String(new Date().getFullYear()),basis:'datum',scope:'all',recv:true,recOpen:false});
+let ana=Object.assign(weekRange(),{st:'doručeno',yr:String(new Date().getFullYear()),basis:'datum',scope:'all',recv:true,recOpen:false,supYr:'',supOpen:new Set()});
 /* Rozbalení „Jednotlivé záznamy" v Analytice vydrží i po překreslení stránky. */
 document.addEventListener('toggle',e=>{ if(e.target.id==='ana-rec') ana.recOpen=e.target.open; },true);
+document.addEventListener('toggle',e=>{ const d=e.target; if(d.classList&&d.classList.contains('suprank')){ if(d.open) ana.supOpen.add(d.dataset.sup); else ana.supOpen.delete(d.dataset.sup); } },true);
 let tab='pozadavky', authReady=false, dataReady=false, fatalErr='';
 let sort={col:'created',dir:-1};
 const emptyCol=()=>({poradove:'',created:'',sklad:'',popis:'',mnozstvi:'',cena:'',total:'',celkem:'',dodavatel:'',vyrobce:'',objednavka:'',datum:'',zadal:'',schvalil:''});
@@ -1809,6 +1817,38 @@ function anaEvents(){
   }
   return out.sort((a,b)=>b.d.localeCompare(a.d)||String(a.no).localeCompare(String(b.no),'cs',{numeric:true}));
 }
+/* Žebříček dodavatelů v Analytice: jen požadavky ve stavu PO ve schvalování a dál (starší stavy můžou mít neúplná data).
+   Bez BO (to je budget, ne obrat). Objednávka = jedno číslo Order no.; požadavek bez čísla se počítá samostatně. */
+const SUP_RANK_ST=['ve schvalování','odesláno','doručeno'];
+function anaSupplierView(){
+  const all=rows.filter(r=>!r.bo && SUP_RANK_ST.includes(r.status));
+  const years=[...new Set(all.map(r=>String(r.created||'').slice(0,4)).filter(Boolean))].sort().reverse();
+  const yr=years.includes(ana.supYr)?ana.supYr:'';
+  const m=new Map();
+  all.filter(r=>!yr||String(r.created||'').startsWith(yr)).forEach(r=>{
+    const name=canonSupplier(r.dodavatel), k=supNorm(name);
+    if(!m.has(k)) m.set(k,{k,name:name||'— bez dodavatele —',eur:0,orders:new Set(),list:[]});
+    const x=m.get(k);
+    x.eur+=totalEur(r); x.list.push(r); x.orders.add(String(r.orderNo||'').trim()||r._id);
+  });
+  const sup=[...m.values()].sort((a,b)=>b.eur-a.eur||a.name.localeCompare(b.name,'cs'));
+  const sum=sup.reduce((a,x)=>a+x.eur,0);
+  const line=(x,i)=>`<details class="suprank" data-sup="${esc(x.k)}" ${ana.supOpen.has(x.k)?'open':''}>
+    <summary><span class="sr-n">${i+1}.</span><span class="sr-name">${esc(x.name)}</span><span class="sr-c">${x.orders.size}</span><span class="sr-e">${num(x.eur)} €</span><span class="sr-p">${sum?num(x.eur/sum*100,1):'0'} %</span></summary>
+    <div class="tblwrap"><table><thead><tr><th class="no-sort">Požadavek</th><th class="no-sort">Order no.</th><th class="no-sort">Vytvořeno</th><th class="no-sort">Popis</th><th class="no-sort">Stav</th><th class="no-sort">Cena celkem</th><th class="no-sort">v EUR</th></tr></thead><tbody>
+      ${x.list.slice().sort((a,b)=>String(b.created||'').localeCompare(String(a.created||''))).map(r=>`<tr data-a="open" data-v="${r._id}" style="cursor:pointer"><td><b>${esc(r.poradove||'—')}</b></td><td>${esc(r.orderNo||'—')}</td><td>${esc(dateCz(r.created))}</td><td style="white-space:normal;max-width:380px">${esc(String(r.popis||r.duvod||'').slice(0,120))}</td><td>${esc(statusLabel(r.status))}</td><td class="num">${total(r)?num(total(r))+' '+esc(r.mena):'<span class="muted">bez ceny</span>'}</td><td class="num">${num(totalEur(r))} €</td></tr>`).join('')}
+    </tbody></table></div></details>`;
+  return `<div class="panel"><h2>Žebříček dodavatelů podle obratu</h2><div class="body">
+    <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
+      <div class="f"><label>Rok (podle vytvoření)</label><select id="a-supyr"><option value="">Všechny</option>${years.map(y=>`<option ${yr===y?'selected':''}>${y}</option>`).join('')}</select></div>
+      <span class="muted" style="font-size:12px">Jen požadavky ve stavu PO ve schvalování, PO odesláno a doručeno (bez BO). Obrat přepočtený na EUR. Klikni na řádek pro rozpad.</span>
+    </div>
+    ${sup.length?`<div class="suprank-h"><span class="sr-n">#</span><span class="sr-name">Dodavatel</span><span class="sr-c">Objednávek</span><span class="sr-e">Obrat</span><span class="sr-p">Podíl</span></div>
+    ${sup.map(line).join('')}
+    <div class="suprank-h"><span class="sr-n"></span><span class="sr-name">Celkem (${sup.length})</span><span class="sr-c">${sup.reduce((a,x)=>a+x.orders.size,0)}</span><span class="sr-e">${num(sum)} €</span><span class="sr-p"></span></div>`
+    :'<p class="muted">Zatím tu není žádný požadavek v těchto stavech.</p>'}
+  </div></div>`;
+}
 function anaView(){
   const ev=anaEvents(), lab=statusLabel(ana.st);
   const reqs=new Set(ev.map(e=>e.id));
@@ -1844,7 +1884,7 @@ function anaView(){
     <div class="tblwrap"><table><thead><tr><th>Datum</th><th>Kdo</th><th>Požadavek</th><th>Popis</th><th>Záznam v historii</th></tr></thead><tbody>
       ${ev.slice(0,LIM).map(e=>`<tr><td>${esc(dateCz(e.d))}</td><td>${esc(e.kdo)}</td><td><b>${esc(e.no)}</b></td><td style="white-space:normal;max-width:320px">${esc(String(e.popis).slice(0,90))}</td><td style="white-space:normal">${esc(e.txt)}</td></tr>`).join('')}
     </tbody></table></div></details>`:'<p class="muted">V tomhle období žádný požadavek do tohoto stavu přepnutý nebyl.</p>'}
-  </div></div>${anaCostView()}`;
+  </div></div>${anaCostView()}${anaSupplierView()}`;
 }
 /* Měsíční náklady podle čísel účtů (v EUR). Měsíc se určuje podle zvoleného data požadavku. */
 const ANA_BASIS={datum:'Termín dodání',created:'Vytvoření požadavku',approvedAt:'Schválení',receivedDate:'Přijetí (doručení)'};
@@ -3266,6 +3306,7 @@ function bind(){
   document.querySelectorAll('input[data-cf]').forEach(el=>{el.oninput=()=>{filters.col[el.dataset.cf]=el.value;const p=el.selectionStart;render();const n=document.querySelector('input[data-cf="'+el.dataset.cf+'"]');if(n){n.focus();try{n.setSelectionRange(p,p);}catch(e){}}};});
   document.querySelectorAll('select[data-cfsel]').forEach(el=>{el.onchange=()=>{filters[el.dataset.cfsel]=el.value;render();};});
   ['od','do'].forEach(k=>{const el=document.getElementById('d-'+k);if(el)el.onchange=()=>{dashRange[k]=el.value;render();};});
+  {const el=document.getElementById('a-supyr');if(el)el.onchange=()=>{ana.supYr=el.value;render();};}
   {const el=document.getElementById('a-recv');if(el)el.onchange=()=>{ana.recv=el.checked;render();};}
   [['a-st','st'],['a-od','od'],['a-do','do'],['a-yr','yr'],['a-basis','basis'],['a-scope','scope']].forEach(([id,k])=>{const el=document.getElementById(id);if(el)el.onchange=()=>{ana[k]=el.value;render();};});
   const m=document.getElementById('f-mine');if(m)m.onchange=()=>{filters.mine=m.checked;render();};
