@@ -2008,7 +2008,7 @@ function anaSupplierView(){
   const yr=years.includes(ana.supYr)?ana.supYr:'';
   const m=new Map();
   all.filter(r=>!yr||String(r.created||'').startsWith(yr)).forEach(r=>{
-    const name=canonSupplier(r.dodavatel), k=supNorm(name)||name.toLowerCase();   // název, ze kterého po očištění nic nezbude, nesmí spadnout mezi „bez dodavatele"
+    const name=canonSupplier(String(r.dodavatel||'').trim()||r.vyrobce), k=supNorm(name)||name.toLowerCase();   // bez dodavatele se bere výrobce; název, ze kterého po očištění nic nezbude, nesmí spadnout mezi „bez dodavatele"
     if(!m.has(k)) m.set(k,{k,name:name||'— bez dodavatele —',eur:0,orders:new Set(),list:[]});
     const x=m.get(k);
     x.eur+=totalEur(r); x.list.push(r); x.orders.add(boOf(r)?'bo:'+r.boId:(String(r.orderNo||'').trim()||r._id));
@@ -2023,7 +2023,7 @@ function anaSupplierView(){
   return anaPanel('sup','Žebříček dodavatelů podle obratu',`
     <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
       <div class="f"><label>Rok (podle vytvoření)</label><select id="a-supyr"><option value="">Všechny</option>${years.map(y=>`<option ${yr===y?'selected':''}>${y}</option>`).join('')}</select></div>
-      <span class="muted" style="font-size:12px">Jen požadavky ve stavu PO ve schvalování, PO odesláno a doručeno (bez BO). Obrat přepočtený na EUR. Klikni na řádek pro rozpad.</span>
+      <span class="muted" style="font-size:12px">Jen požadavky ve stavu PO ve schvalování, PO odesláno a doručeno (bez BO). Kde chybí dodavatel, bere se výrobce. Obrat přepočtený na EUR. Klikni na řádek pro rozpad.</span>
     </div>
     ${sup.length?`<div class="suprank-h"><span class="sr-n">#</span><span class="sr-name">Dodavatel</span><span class="sr-c">Objednávek</span><span class="sr-e">Obrat</span><span class="sr-p">Podíl</span></div>
     ${sup.map(line).join('')}
