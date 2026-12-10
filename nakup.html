@@ -305,6 +305,7 @@
   .ireq-pdftext{margin:0 12px 12px;font-size:11.5px}
   .boview{padding:14px}.bogrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.bom{background:#f4f6f9;border-radius:8px;padding:8px 10px}.bom span{display:block;font-size:11px;color:var(--muted)}.bom b{font-size:16px}
   .bowin{z-index:70;padding-top:84px}.bowin .modal{width:min(1100px,94vw);max-width:94vw;height:auto;max-height:calc(100vh - 110px);margin:0 auto}.bowin .modalbody{overflow:auto}.bowin tbody tr{cursor:pointer}.bowin input{width:auto}.bochoose{width:100%;text-align:center;font-size:14px;font-weight:700;padding:10px 14px;box-shadow:0 2px 6px rgba(27,75,143,.35)}.bochoose:disabled{background:#e8ecf2;color:var(--muted);box-shadow:none;font-weight:400;cursor:not-allowed}
+  .mgrbo{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:0 12px 12px;font-size:12.5px;color:var(--muted)}.mgrbo button{font-size:14px;font-weight:700;padding:10px 18px}
   .bobar{display:flex;height:9px;border-radius:5px;background:#e8ecf2;overflow:hidden;margin:10px 0}.bopick{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:10px;display:flex;flex-direction:column;gap:6px}.bopick label{font-size:12.5px}.bopick input{width:auto}
   .ana-rec{margin:16px 0 0}
   .ana-rec>summary{cursor:pointer;font-size:13px;font-weight:700;margin-bottom:6px}
@@ -1606,7 +1607,7 @@ function mgrPanel(){
   return `<div class="panel mgrbox">
     <h2>⚙ Správa požadavků <span class="right">vybráno: ${n}</span></h2>
     <div class="mgrhint">Vyplň jen políčka, která chceš změnit — <b>prázdná se ignorují</b> a u vybraných řádků zůstanou beze změny. Zaškrtni řádky v tabulce a dej <b>Použít na vybrané</b>.</div>${mixNote}
-    ${boList().length?`<div class="inline" style="padding:0 12px 10px"><b style="font-size:12px">Čerpat z BO</b><button class="btn-ghost" data-a="bo-bulk">Vybrat BO a přiřadit</button></div>`:''}
+    <div class="mgrbo"><button class="btn-primary" data-a="bo-bulk">💼 Vybrat BO a přiřadit</button><span><b>Hromadné čerpání z BO:</b> zaškrtněte v tabulce schválené požadavky a vyberte BO. Přiřazené se přepnou na „PO odesláno".</span></div>
     <div class="mgrgrid">
       <div class="mgrpair"><label>Req no.<input id="m-reqno" data-mg="reqNo" value="${esc(mgr.reqNo)}" placeholder="číslo requestu"></label><label>Stav<select id="m-status" data-mg="status"><option value="">— neměnit —</option>${stList().map(s=>`<option value="${esc(s.k)}" ${mgr.status===s.k?'selected':''}>${esc(s.label||s.k)}</option>`).join('')}</select></label></div>
       <div class="mgrpair"><div class="mgrf">Order no.<div class="inline"><input id="m-orderno" data-mg="orderNo" value="${esc(mgr.orderNo)}" placeholder="číslo objednávky">${mgrFileBtn('po')}</div>${mgrFileChip('po')}</div><label>Datum přijetí<input id="m-date" type="date" data-mg="recvDate" value="${esc(mgr.recvDate)}"></label></div>
