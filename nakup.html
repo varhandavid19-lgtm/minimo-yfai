@@ -304,7 +304,7 @@
   .ireq-empty{padding:26px;text-align:center;color:var(--muted);font-size:12.5px}
   .ireq-pdftext{margin:0 12px 12px;font-size:11.5px}
   .boview{padding:14px}.bogrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.bom{background:#f4f6f9;border-radius:8px;padding:8px 10px}.bom span{display:block;font-size:11px;color:var(--muted)}.bom b{font-size:16px}
-  .bowin{z-index:70;padding-top:84px}.bowin .modal{width:min(1100px,94vw);max-width:94vw;height:auto;max-height:calc(100vh - 110px);margin:0 auto}.bowin .modalbody{overflow:auto}.bowin tbody tr{cursor:pointer}.bowin input{width:auto}.bochoose{width:100%;text-align:left}
+  .bowin{z-index:70;padding-top:84px}.bowin .modal{width:min(1100px,94vw);max-width:94vw;height:auto;max-height:calc(100vh - 110px);margin:0 auto}.bowin .modalbody{overflow:auto}.bowin tbody tr{cursor:pointer}.bowin input{width:auto}.bochoose{width:100%;text-align:center;font-size:14px;font-weight:700;padding:10px 14px;box-shadow:0 2px 6px rgba(27,75,143,.35)}.bochoose:disabled{background:#e8ecf2;color:var(--muted);box-shadow:none;font-weight:400;cursor:not-allowed}
   .bobar{display:flex;height:9px;border-radius:5px;background:#e8ecf2;overflow:hidden;margin:10px 0}.bopick{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:10px;display:flex;flex-direction:column;gap:6px}.bopick label{font-size:12.5px}.bopick input{width:auto}
   .ana-rec{margin:16px 0 0}
   .ana-rec>summary{cursor:pointer;font-size:13px;font-weight:700;margin-bottom:6px}
@@ -1540,7 +1540,7 @@ function boField(r){
   const po=cur?`<span class="muted" style="font-size:11.5px">PO má BO: ${esc(cur.orderNo||'číslo PO zatím nevyplněné')} · ${boDrawn(r)?'částka je vyčerpaná':'částka je rezervovaná, vyčerpá se dodacím listem / protokolem'}</span>`:'';
   if(!P().edit) return `<div class="f span2"><label>Čerpat z BO</label><div class="ro">${cur?esc(cur.poradove):'<span class="muted">—</span>'}</div>${po}</div>`;
   const locked=!cur&&r.status!=='schváleno';
-  return `<div class="f span2"><label>Čerpat z BO</label><input type="hidden" id="e-boid" value="${esc(cur?cur._id:'')}"><button type="button" class="btn-ghost bochoose" data-a="bo-choose" ${locked?'disabled':''}>${locked?'Nejdřív musí být ve stavu schváleno':cur?esc(cur.poradove+' · '+String(cur.popis||cur.duvod||'').slice(0,30)):'Vybrat BO…'}</button>${po}</div>`;
+  return `<div class="f span2"><label>Čerpat z BO</label><input type="hidden" id="e-boid" value="${esc(cur?cur._id:'')}"><button type="button" class="btn-primary bochoose" data-a="bo-choose" ${locked?'disabled':''}>${locked?'Nejdřív musí být ve stavu schváleno':cur?esc(cur.poradove+' · '+String(cur.popis||cur.duvod||'').slice(0,30)):'💼 Vybrat BO…'}</button>${po}</div>`;
 }
 /* Okno s výběrem BO. Vrací id vybrané BO, '' = nečerpat, null = zrušeno. Požadavek smí být jen v jedné BO. */
 function boChoose(list,curId,sub){
