@@ -283,6 +283,11 @@
   .ireq-tbl{font-size:12px}
   .ireq-tbl thead th{position:sticky;top:0;z-index:2}
   .ireq-tbl td{padding:4px 6px;vertical-align:middle}
+  /* řádek pod myší a označený kliknutím (jako v hlavním seznamu) */
+  .ireq-tbl tbody tr:hover td{background:#eee8ff}
+  .ireq-tbl tbody tr.irpick td,.ireq-tbl tbody tr.irpick:hover td{background:#d9c8ff}
+  .ireq-tbl tbody tr:hover td:first-child,.ireq-tbl tbody tr.irpick td:first-child{box-shadow:inset 4px 0 0 #7c4dd6}
+  .ireq-tbl tbody tr td.bad,.ireq-tbl tbody tr:hover td.bad,.ireq-tbl tbody tr.irpick td.bad{background:#fdf1ef}
   .ireq-tbl input,.ireq-tbl select{font-size:12px;padding:4px 6px;height:auto;border-radius:5px}
   /* při posunu tabulky do strany zůstane vlevo: zaškrtávátko, Skladové č. a Popis */
   .ireq-tbl th:nth-child(1),.ireq-tbl td:nth-child(1),.ireq-tbl th:nth-child(2),.ireq-tbl td:nth-child(2),.ireq-tbl th:nth-child(3),.ireq-tbl td:nth-child(3){position:sticky;background:#fff;z-index:1}
@@ -2904,7 +2909,7 @@ function ireqView(){
             ${IREQ_COLS.map(c=>`<th class="no-sort" style="min-width:${c.w}px">${esc(c.l)}${c.req?' <span class="req">*</span>':''}</th>`).join('')}
             <th class="no-sort" style="width:44px"></th>
           </tr></thead><tbody>
-          ${R.map(r=>`<tr class="${impReq.errs[r._k]?'badrow':''}">
+          ${R.map(r=>`<tr class="${impReq.errs[r._k]?'badrow':''} ${impReq.picked===r._k?'irpick':''}" data-k="${r._k}">
             <td onclick="event.stopPropagation()"><input type="checkbox" data-a="ireq-selrow" data-v="${r._k}" ${impReq.sel.has(r._k)?'checked':''}></td>
             ${IREQ_COLS.map(c=>ireqCellHtml(r,c)).join('')}
             <td><button class="rowx" data-a="ireq-delrow" data-v="${r._k}" title="Odebrat řádek" ${impReq.busy?'disabled':''}>✕</button></td>
@@ -2951,6 +2956,13 @@ function bindIreq(){
     z.addEventListener('drop',e=>{ e.preventDefault(); z.classList.remove('drag');
       const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0]; if(f) ireqTakeFile(f); });
   }
+  // klik do řádku ho označí; klik na stejný řádek mimo políčka označení zruší
+  document.querySelectorAll('.ireq-tbl tbody tr').forEach(tr=>tr.addEventListener('click',e=>{
+    if(e.target.closest('button')) return;
+    const k=tr.dataset.k, onField=!!e.target.closest('input,select');
+    impReq.picked=(impReq.picked===k && !onField)?null:k;
+    document.querySelectorAll('.ireq-tbl tbody tr').forEach(r=>r.classList.toggle('irpick', r.dataset.k===impReq.picked));
+  }));
   document.querySelectorAll('[data-ir]').forEach(el=>{
     const [k,f]=el.dataset.ir.split('|');
     const r=impReq.rows.find(x=>x._k===k); if(!r) return;
