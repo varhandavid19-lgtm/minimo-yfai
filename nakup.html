@@ -1476,7 +1476,36 @@ async function boAssign(list,bo){
     try{ await updateDoc(doc(db,'requests',r._id),patch); n++; }catch(e){ toast('Přiřazení selhalo: '+e.message,'err'); }
   }
   if(n) toast(`${czCount(n)} v ${bo.poradove}.`+(noPrice?` Bez ceny: ${noPrice}.`:''),'ok');
+  if(n) await boRenew([bo._id]);
   return n>0;
+}
+/* Zbývá pod 30 % budgetu → systém sám založí kopii BO jako nový požadavek (jako běžný uživatel: stav „nový",
+   bez čísla PL, příloh a čerpání). Z každé BO jen jednou — hlídá `boNext`, zabrané transakcí. */
+const BO_RENEW=0.3;
+async function boRenew(ids){
+  if(!P().edit) return;
+  for(const id of ids){
+    const bo=rows.find(x=>x._id===id&&x.bo);
+    if(!bo||bo.boNext||bo.status==='zamítnuto') continue;
+    const s=boSums(bo);
+    if(!(s.budget>0) || s.left>=s.budget*BO_RENEW-0.005) continue;
+    const ref=doc(db,'requests',id);
+    try{
+      const mine=await runTransaction(db,async tx=>{ const d=(await tx.get(ref)).data()||{}; if(d.boNext) return false; tx.update(ref,{boNext:'…'}); return true; });
+      if(!mine) continue;
+      try{
+        const rec=blankRequest();
+        ['typ','sklad','popis','duvod','priorita','mnozstvi','jednotka','cena','mena','dodavatel','vyrobce','ucet','costcenter','usek','stroj','url','notifyEmail','poznamka','supConfirmed','supplierNo','supplierIco','supplierDue','supplierEmail']
+          .forEach(k=>{ if(bo[k]!==undefined) rec[k]=bo[k]; });
+        const poradove=nextBoNumber();
+        Object.assign(rec,{bo:true,poradove,status:'nový',author:me.uid,authorName:me.name,authorEmail:me.email,created:today(),createdTs:serverTimestamp(),approvedBy:null,approvedAt:null,
+          hist:[`${today()} · ${me.name} · založil požadavek (automaticky: u ${bo.poradove} zbývá méně než 30 % budgetu)`]});
+        const nw=await addDoc(collection(db,'requests'),rec);
+        await updateDoc(ref,{boNext:nw.id||poradove, hist:(bo.hist||[]).concat(`${today()} · ${me.name} · zbývá pod 30 % budgetu → automaticky založena ${poradove}`)});
+        await info(`V ${bo.poradove} zbývá ${num(s.left)} ${bo.mena}, to je méně než 30 % budgetu.\n\nSystém založil novou objednávku ${poradove} ve stavu „nový". Najdete ji ve Správě BO.`,{title:'Založena nová BO'});
+      }catch(e){ await updateDoc(ref,{boNext:''}).catch(()=>{}); throw e; }
+    }catch(e){ toast('Novou BO se nepodařilo založit: '+e.message,'err'); }
+  }
 }
 /* Uložit v okně požadavku: kontrola změny BO. false = neukládat. */
 async function boCheckSave(){
@@ -3695,6 +3724,7 @@ async function act(a,v,el,ev){
           const becameDelivered = old.status!=='doručeno' && editing.status==='doručeno';
           const saved=JSON.parse(JSON.stringify(editing));
           await updateRequest();editing=null;footMsg='';toast('Změny uloženy.','ok');
+          await boRenew([saved.bo?saved._id:saved.boId].filter(Boolean));
           if(becameDelivered) offerDeliveryMail(saved);
         }
       }catch(e){footMsg='Uložení selhalo: '+e.message;render();return;}
