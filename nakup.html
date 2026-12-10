@@ -303,6 +303,8 @@
     padding:2px 7px;font-size:12px;font-weight:700;cursor:pointer}
   .ireq-empty{padding:26px;text-align:center;color:var(--muted);font-size:12.5px}
   .ireq-pdftext{margin:0 12px 12px;font-size:11.5px}
+  .boview{padding:14px}.bogrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.bom{background:#f4f6f9;border-radius:8px;padding:8px 10px}.bom span{display:block;font-size:11px;color:var(--muted)}.bom b{font-size:16px}
+  .bobar{display:flex;height:9px;border-radius:5px;background:#e8ecf2;overflow:hidden;margin:10px 0}.bopick{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:10px;display:flex;flex-direction:column;gap:6px}.bopick label{font-size:12.5px}.bopick input{width:auto}
   .ana-rec{margin:16px 0 0}
   .ana-rec>summary{cursor:pointer;font-size:13px;font-weight:700;margin-bottom:6px}
   .suprank-h,.suprank>summary{display:grid;grid-template-columns:44px minmax(0,1fr) 100px 150px 70px;gap:8px;align-items:center;padding:7px 10px;border-bottom:1px solid var(--line);font-size:13px}
@@ -1320,7 +1322,7 @@ function listView(){
         ${th('priorita','Priorita')}${th('mnozstvi','Množ.')}${th('cena','Cena / ks')}
         ${th('total','Cena celkem')}${th('celkem','Celkem EUR')}${th('dodavatel','Dodavatel')}${th('vyrobce','Výrobce')}${th('ucet','Účet')}${th('usek','Linka / stroj')}
         ${th('datum','Dodání')}<th class="no-sort" data-col="objednavka">Objednávka</th><th class="no-sort" data-col="prijato">Přijato</th><th class="no-sort" data-col="minmax">MIN/MAX</th><th class="no-sort" data-col="odkaz">Odkaz</th>
-        ${th('authorName','Zadal')}${tab==='bo'?'':th('approvedBy','Schválil')}<th class="no-sort" data-col="vymaz">Výmaz řádku</th>
+        ${th('authorName','Zadal')}${tab==='bo'?'':th('approvedBy','Schválil')}${tab==='bo'?'<th class="no-sort">Vyčerpáno</th><th class="no-sort">Rezervováno</th><th class="no-sort">Zbývá</th>':'<th class="no-sort">BO</th>'}<th class="no-sort" data-col="vymaz">Výmaz řádku</th>
       </tr>
       <tr class="colf">
         ${manage.on?'<th></th>':''}
@@ -1344,6 +1346,7 @@ function listView(){
         <th data-col="prijato"></th><th data-col="minmax"></th><th data-col="odkaz"></th>
         <th data-col="authorName"><input data-cf="zadal" value="${esc(filters.col.zadal)}"></th>
         ${tab==='bo'?'':`<th data-col="approvedBy"><input data-cf="schvalil" value="${esc(filters.col.schvalil)}"></th>`}
+        ${tab==='bo'?'<th></th><th></th><th></th>':'<th></th>'}
         <th data-col="vymaz"></th>
       </tr></thead>
       <tbody>
@@ -1377,9 +1380,10 @@ function listView(){
           <td data-col="odkaz" class="hide-mobile" data-label="Odkaz">${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">↗ odkaz</a>`:''}${(r.files&&r.files.length)?`${r.url?'<br>':''}<span class="clip" title="Přílohy: ${r.files.length}">📎 ${r.files.length}</span>`:''}${(!r.url&&!(r.files&&r.files.length))?'<span class="muted">—</span>':''}</td>
           <td data-col="authorName" class="hide-mobile" data-label="Zadal">${esc(r.authorName||'—')}</td>
           ${tab==='bo'?'':`<td data-col="approvedBy" class="hide-mobile" data-label="Schválil">${r.approvedBy?`<span class="badge b-green">✔ ${esc(r.approvedBy)}</span><div class="muted" style="font-size:10px">${esc(dateCz(r.approvedAt)||'')}</div>`:'<span class="muted">—</span>'}</td>`}
+          ${boCells(r)}
           <td data-col="vymaz" class="hide-mobile" data-label="Výmaz řádku"><button class="rowbtn no" data-a="del" data-v="${r._id}" ${r.status==='doručeno'?'disabled title="Doručený požadavek nelze smazat (ochrana proti omylu)"':(P().del?'':'disabled title="Mazat požadavky může jen skladník/admin"')}>Smazat</button></td>
         </tr>`;}).join('')
-      :`<tr><td colspan="${manage.on?24:23}" class="empty">Žádné požadavky neodpovídají filtru.</td></tr>`}
+      :`<tr><td colspan="${manage.on?25:24}" class="empty">Žádné požadavky neodpovídají filtru.</td></tr>`}
       </tbody>
     </table></div>
   </div>`;
@@ -1429,6 +1433,110 @@ async function mgrSetFile(cat,f){
   if(v && v.trim()){ mgr.offerNo=v.trim(); render(); return; }
   mgrFiles[cat]=null; render(); toast('Nabídka se nenahraje — chybí její číslo.','err');   // Přeskočit / prázdné = soubor pryč
 }
+/* ===== Čerpání z BO =====
+   Běžný požadavek nese jen odkaz boId; částky se pokaždé spočítají z požadavků.
+   Přiřadit jde jen požadavek ve stavu „schváleno" a stejného dodavatele. Do té doby, než má
+   dodací list / předávací protokol (příloha „dodaci"), částku jen rezervuje, s ním ji vyčerpá.
+   Vlastní PO takový požadavek nemá, PO má jen BO. */
+let boPick=null;   // otevřený výběr požadavků v kartě Čerpání: {id, sel:Set}
+const boOf = r => (r&&!r.bo&&r.boId) ? (rows.find(x=>x._id===r.boId&&x.bo)||null) : null;
+const boDrawn = r => (r.files||[]).some(f=>f.cat==='dodaci');
+const boVal = (r,mena) => { const e=totalEur(r); return mena==='EUR'?e:e*((cfg?.rates?.[mena])||1); };
+function boSums(bo){
+  const list=rows.filter(r=>!r.bo&&r.boId===bo._id&&r.status!=='zamítnuto').sort((a,b)=>String(a.poradove||'').localeCompare(String(b.poradove||''),'cs',{numeric:true}));
+  let drawn=0, res=0;
+  list.forEach(r=>{ const v=boVal(r,bo.mena); if(boDrawn(r)) drawn+=v; else res+=v; });
+  const budget=total(bo);
+  return {list,budget,drawn,res,left:budget-drawn-res};
+}
+const boSupKey = t => supNorm(canonSupplier(t))||String(t||'').trim().toLowerCase();
+const boFits = (bo,r) => !String(r.dodavatel||'').trim() || boSupKey(bo.dodavatel)===boSupKey(r.dodavatel);
+const boAssignable = r => !r.bo && r.status==='schváleno' && !boOf(r);
+const boList = () => rows.filter(x=>x.bo&&x.status!=='zamítnuto');
+const boLabel = bo => `${bo.poradove} · ${String(bo.popis||bo.duvod||'').slice(0,40)} · zbývá ${num(boSums(bo).left)} ${bo.mena}`;
+const boOverText = (bo,add) => `Budget ${bo.poradove} se tím překročí.\n\nZbývá: ${num(boSums(bo).left)} ${bo.mena}\nPřiřazujete: ${num(add)} ${bo.mena}\n\nPřiřadit i tak?`;
+async function boAssign(list,bo){
+  if(!P().edit||!bo) return false;
+  const ok=list.filter(r=>boAssignable(r)&&boFits(bo,r));
+  const skip=list.filter(r=>!ok.includes(r)).map(r=>`${r.poradove}: ${r.status!=='schváleno'?'není ve stavu schváleno':boOf(r)?'už je v '+boOf(r).poradove:'jiný dodavatel'}`);
+  const skipTxt=skip.length?`\n\nPřeskočí se:\n${skip.slice(0,20).join('\n')}`:'';
+  if(!ok.length){ await info('Do BO nejde přiřadit žádný z vybraných požadavků.'+skipTxt); return false; }
+  const add=ok.reduce((a,r)=>a+boVal(r,bo.mena),0), noPrice=ok.filter(r=>!total(r)).length;
+  if(add-boSums(bo).left>0.005){ if(!await askYes(boOverText(bo,add)+skipTxt,{title:'Překročení budgetu',ok:'Přiřadit'})) return false; }
+  else if(skipTxt && !await askYes(`Přiřadit ${czCount(ok.length)} do ${bo.poradove}?`+skipTxt,{title:'Čerpání z BO',ok:'Přiřadit'})) return false;
+  let n=0;
+  for(const r of ok){
+    const patch={boId:bo._id, hist:(r.hist||[]).concat(`${today()} · ${me.name} · přiřazen k ${bo.poradove}`)};
+    if(!String(r.dodavatel||'').trim()) patch.dodavatel=bo.dodavatel||'';
+    if(boDrawn(r)) patch.status='doručeno';
+    try{ await updateDoc(doc(db,'requests',r._id),patch); n++; }catch(e){ toast('Přiřazení selhalo: '+e.message,'err'); }
+  }
+  if(n) toast(`${czCount(n)} v ${bo.poradove}.`+(noPrice?` Bez ceny: ${noPrice}.`:''),'ok');
+  return n>0;
+}
+/* Uložit v okně požadavku: kontrola změny BO. false = neukládat. */
+async function boCheckSave(){
+  const old=rows.find(x=>x._id===editing._id)||{};
+  if((editing.boId||'')===(old.boId||'')) return true;
+  const bo=boOf(editing), prev=boOf(old);
+  const note=t=>{ editing.hist=(editing.hist||[]).concat(`${today()} · ${me.name} · ${t}`); };
+  if(!bo){ if(prev) note('odebrán z '+prev.poradove); return true; }
+  if(editing.status!=='schváleno'){ await info('K BO jde přiřadit jen požadavek ve stavu „schváleno".'); return false; }
+  if(!boFits(bo,editing)){ await info(`${bo.poradove} je pro dodavatele ${bo.dodavatel||'—'}, požadavek má ${editing.dodavatel}.`); return false; }
+  const add=boVal(editing,bo.mena);
+  if(add-boSums(bo).left>0.005 && !await askYes(boOverText(bo,add),{title:'Překročení budgetu',ok:'Přiřadit'})) return false;
+  if(!String(editing.dodavatel||'').trim()) editing.dodavatel=bo.dodavatel||'';
+  note('přiřazen k '+bo.poradove);
+  if(boDrawn(editing)) editing.status='doručeno';
+  return true;
+}
+/* Po nahrání dodacího listu / protokolu: částka je vyčerpaná, požadavek doručený. */
+async function boAfterDelivery(id){
+  const r=(editing&&editing._id===id)?editing:rows.find(x=>x._id===id);
+  if(!r||!boOf(r)||!boDrawn(r)||['doručeno','zamítnuto'].includes(r.status)) return;
+  const patch={status:'doručeno', receivedDate:r.receivedDate||today(), hist:(r.hist||[]).concat(`${today()} · ${me.name} · stav ${r.status} → doručeno (dodací list / protokol, čerpání ${boOf(r).poradove})`)};
+  try{ await updateDoc(doc(db,'requests',id),patch); Object.assign(r,patch); renderKeepScroll(); offerDeliveryMail(JSON.parse(JSON.stringify(r))); }
+  catch(e){ toast('Stav se nepodařilo změnit: '+e.message,'err'); }
+}
+async function handleFiles(fileList,cat){
+  const id=editing&&editing._id;
+  if(cat==='po'&&id&&boOf(editing)){ toast('Požadavek čerpá z BO, PO se k němu nevkládá.','err'); return; }
+  await handleFilesBase(fileList,cat);
+  if(id&&cat==='dodaci') await boAfterDelivery(id);
+}
+/* Buňky navíc v seznamu: u BO zůstatky, u požadavku číslo BO. */
+function boCells(r){
+  if(tab!=='bo'){ const b=boOf(r); return `<td data-label="BO">${b?esc(b.poradove):'<span class="muted">—</span>'}</td>`; }
+  const s=boSums(r), td=(l,v,col)=>`<td class="num" data-label="${l}"${col?` style="color:${col};font-weight:600"`:''}>${num(v)} ${esc(r.mena)}</td>`;
+  return td('Vyčerpáno',s.drawn)+td('Rezervováno',s.res)+td('Zbývá',s.left,s.left<0?'#c0392b':'#1f7a46');
+}
+/* Karta „Čerpání" v detailu BO. */
+function boDrawView(bo){
+  const s=boSums(bo), c=bo.mena, edit=P().edit&&!isNakupRO();
+  const pct=v=>s.budget>0?Math.max(0,Math.min(100,v/s.budget*100)):0;
+  const m=(l,v,col)=>`<div class="bom"><span>${l}</span><b${col?` style="color:${col}"`:''}>${num(v)} ${esc(c)}</b></div>`;
+  const tr=r=>`<tr><td><b>${esc(r.poradove)}</b></td><td style="white-space:normal">${esc(String(r.popis||r.duvod||'').slice(0,80))}</td><td>${esc(statusLabel(r.status))}</td><td>${boDrawn(r)?'<span class="badge b-green">vyčerpáno</span>':'<span class="badge b-blue">rezervováno</span>'}</td><td class="num">${total(r)?num(boVal(r,c))+' '+esc(c):'<span class="muted">bez ceny</span>'}</td>${edit?`<td><button class="rowbtn" data-a="bo-remove" data-v="${r._id}">Odebrat</button></td>`:''}</tr>`;
+  const pick=boPick&&boPick.id===bo._id?boPick:null;
+  const free=pick?rows.filter(r=>boAssignable(r)&&boFits(bo,r)):[];
+  return `<div class="boview">
+    <div class="bogrid">${m('Budget',s.budget)}${m('Vyčerpáno',s.drawn)}${m('Rezervováno',s.res)}${m('Zbývá',s.left,s.left<0?'#c0392b':'#1f7a46')}</div>
+    <div class="bobar"><i style="width:${pct(s.drawn)}%;background:#1b4b8f"></i><i style="width:${pct(s.res)}%;background:#85b7eb"></i></div>
+    ${s.list.length?`<div class="tblwrap"><table><thead><tr><th class="no-sort">Požadavek</th><th class="no-sort">Popis</th><th class="no-sort">Stav</th><th class="no-sort">Čerpání</th><th class="no-sort">Částka</th>${edit?'<th class="no-sort"></th>':''}</tr></thead><tbody>${s.list.map(tr).join('')}</tbody></table></div>`:'<p class="muted">K této BO zatím není přiřazený žádný požadavek.</p>'}
+    ${edit?(pick?`<div class="bopick"><b>Schválené požadavky od dodavatele ${esc(bo.dodavatel||'—')}</b>
+      ${free.length?free.map(r=>`<label><input type="checkbox" data-a="bo-pick" data-v="${r._id}" ${pick.sel.has(r._id)?'checked':''}> <b>${esc(r.poradove)}</b> ${esc(String(r.popis||r.duvod||'').slice(0,70))} — ${total(r)?num(boVal(r,c))+' '+esc(c):'bez ceny'}</label>`).join(''):'<p class="muted">Žádný volný schválený požadavek tohoto dodavatele.</p>'}
+      <div><button class="btn-primary" data-a="bo-add">Přiřadit vybrané</button> <button class="btn-ghost" data-a="bo-picker">Zavřít</button></div></div>`
+    :'<button class="btn-ghost" data-a="bo-picker">+ Přidat existující požadavky</button>'):''}
+  </div>`;
+}
+/* Pole „Čerpat z BO" v okně běžného požadavku. */
+function boField(r){
+  const cur=boOf(r);
+  const po=cur?`<span class="muted" style="font-size:11.5px">PO má BO: ${esc(cur.orderNo||'číslo PO zatím nevyplněné')} · ${boDrawn(r)?'částka je vyčerpaná':'částka je rezervovaná, vyčerpá se dodacím listem / protokolem'}</span>`:'';
+  if(!P().edit) return `<div class="f span2"><label>Čerpat z BO</label><div class="ro">${cur?esc(cur.poradove):'<span class="muted">—</span>'}</div>${po}</div>`;
+  const locked=!cur&&r.status!=='schváleno';
+  const opts=boList().filter(b=>b===cur||boFits(b,r));
+  return `<div class="f span2"><label>Čerpat z BO</label><select id="e-boid" ${locked?'disabled':''}><option value="">${locked?'Nejdřív musí být ve stavu schváleno':opts.length?'— nečerpat z BO —':'— žádná BO pro tohoto dodavatele —'}</option>${locked?'':opts.map(b=>`<option value="${b._id}" ${cur===b?'selected':''}>${esc(boLabel(b))}</option>`).join('')}</select>${po}</div>`;
+}
 function mgrPanel(){
   const n=mgrSel.size;
   // staré a nové rozložení (isRecv2, od 26. 10. 2026) mají jiná pole: co do vybraných nepatří, se zašedí
@@ -1439,6 +1547,7 @@ function mgrPanel(){
   return `<div class="panel mgrbox">
     <h2>⚙ Správa požadavků <span class="right">vybráno: ${n}</span></h2>
     <div class="mgrhint">Vyplň jen políčka, která chceš změnit — <b>prázdná se ignorují</b> a u vybraných řádků zůstanou beze změny. Zaškrtni řádky v tabulce a dej <b>Použít na vybrané</b>.</div>${mixNote}
+    ${boList().length?`<div class="inline" style="padding:0 12px 10px"><b style="font-size:12px">Čerpat z BO</b><select id="m-bo" data-mg="boId" style="max-width:480px"><option value="">— vyber BO —</option>${boList().map(b=>`<option value="${b._id}" ${mgr.boId===b._id?'selected':''}>${esc(boLabel(b)+' · '+(b.dodavatel||''))}</option>`).join('')}</select><button class="btn-ghost" data-a="bo-bulk">Přiřadit k BO</button></div>`:''}
     <div class="mgrgrid">
       <div class="mgrpair"><label>Req no.<input id="m-reqno" data-mg="reqNo" value="${esc(mgr.reqNo)}" placeholder="číslo requestu"></label><label>Stav<select id="m-status" data-mg="status"><option value="">— neměnit —</option>${stList().map(s=>`<option value="${esc(s.k)}" ${mgr.status===s.k?'selected':''}>${esc(s.label||s.k)}</option>`).join('')}</select></label></div>
       <div class="mgrpair"><div class="mgrf">Order no.<div class="inline"><input id="m-orderno" data-mg="orderNo" value="${esc(mgr.orderNo)}" placeholder="číslo objednávky">${mgrFileBtn('po')}</div>${mgrFileChip('po')}</div><label>Datum přijetí<input id="m-date" type="date" data-mg="recvDate" value="${esc(mgr.recvDate)}"></label></div>
@@ -1468,6 +1577,7 @@ async function mgrApply(receiveComplete){
   if(!P().edit){ toast('Na hromadné úpravy nemáš právo.','err'); return; }
   const sel=rows.filter(r=>mgrSel.has(r._id));
   if(!sel.length){ toast('Nejdřív zaškrtni aspoň jeden požadavek.','err'); return; }
+  if(!receiveComplete && (mgr.status==='ve schvalování'||mgr.status==='odesláno'||String(mgr.orderNo||'').trim()) && sel.some(boOf)){ toast('Mezi vybranými jsou požadavky čerpající z BO, ty vlastní PO nemají.','err'); return; }
   if(!receiveComplete){
     const anyField = mgr.reqNo!==''||mgr.rfqNo!==''||mgr.orderNo!==''||mgr.dssiItem!==''||mgr.recvQty!==''||mgr.recvDate!==''||mgr.docType!==''||mgr.docNo!==''||mgr.comment!==''||mgr.status!==''||mgr.offerNo!==''||mgr.qadOrder!==''||mgr.dlNo!==''||mgr.datum!==''||!!mgrFiles.po||!!mgrFiles.nabidka;
     if(!anyField){ toast('Vyplň aspoň jedno políčko, které se má změnit.','err'); return; }
@@ -1623,7 +1733,7 @@ function modalView(){
         </div>${errs.sklad?`<span class="err">${esc(errs.sklad)}</span>`:''}</div>`}
       ${statusLocked
         ? `<div class="f span2"><label>Stav schvalování</label><div class="ro">${esc(isNew?'nový':statusLabel(r.status||'nový'))}</div><div id="auto-hint" class="autohint grey">${isNew?'Nový požadavek se vždy založí ve stavu „nový". Stav pak mění ručně jen sklad nebo admin.':'Stav mění ručně jen sklad nebo admin — doplnění ceny stav automaticky nezmění.'}</div></div>`
-        : wrap('status',`<select id="e-status">${stList(r.bo,r.status).map(s=>`<option value="${esc(s.k)}" ${r.status===s.k?'selected':''}>${esc(s.label||s.k)}</option>`).join('')}</select>`)}
+        : wrap('status',`<select id="e-status">${stList(r.bo,r.status).filter(s=>!boOf(r)||s.k===r.status||(s.k!=='ve schvalování'&&s.k!=='odesláno')).map(s=>`<option value="${esc(s.k)}" ${r.status===s.k?'selected':''}>${esc(s.label||s.k)}</option>`).join('')}</select>`)}
       ${r.bo?`<div class="f"><label>Druh požadavku</label><div class="ro">💼 Budgetová objednávka<input id="e-typ" type="hidden" value="Budgetová objednávka"></div></div>`:wrapL('typ','Druh požadavku',`<select id="e-typ">${TYPES.map(t=>`<option ${(r.typ||'Nový požadavek')===t?'selected':''}>${esc(t)}</option>`).join('')}</select>`,'span2')}
       <div class="f"><label>Pořadové číslo</label><div class="ro">${isNew?`<span class="muted">přidělí se po uložení${r.bo?' (BO-rok-9000)':''}</span>`:esc(r.poradove)}</div></div>
       ${wrap('priorita',`<select id="e-priorita">${PRIORITIES.map(p=>`<option ${r.priorita===p.k?'selected':''}>${p.k}</option>`).join('')}</select>`)}
@@ -1639,6 +1749,7 @@ function modalView(){
       ${wrapL('costcenter','CostCenter',`<select id="e-costcenter"><option value="">— nepovinné —</option>${(cfg.costCenters||[]).map(c=>`<option value="${esc(c.code)}" ${r.costcenter===c.code?'selected':''}>${esc(ccLabel(c.code))}</option>`).join('')}${(r.costcenter&&!cc(r.costcenter))?`<option value="${esc(r.costcenter)}" selected>${esc(r.costcenter)}</option>`:''}</select>`)}
       ${r.bo?'':wrapL('usek','Linka',`<select id="e-usek"><option value="">— vyber linku —</option>${cfg.sections.map(x=>`<option ${r.usek===x.name?'selected':''}>${esc(x.name)}</option>`).join('')}${(r.usek&&!cfg.sections.some(x=>x.name===r.usek))?`<option selected>${esc(r.usek)}</option>`:''}</select>`,'',fld('usek').req)}
       ${r.bo?'':wrap('stroj',machineSelect(r))}
+      ${(!r.bo&&!isNew)?boField(r):''}
       ${wrapL('datum','Předpokládané datum dodání',`<input id="e-datum" type="date" value="${esc(r.datum)}" ${datumLock?'disabled title="Po vložení PO může termín dodání měnit jen skladník nebo administrátor."':''}>${datumLock?'<span class="muted" style="font-size:11px">Po vložení PO mění jen skladník nebo administrátor.</span>':''}`)}
       ${r.bo?'':`<div class="stockbox"><input type="checkbox" id="e-newstock" ${stockOn?'checked':''}><label for="e-newstock">Založit jako novou skladovou položku?</label></div>`}
       ${stockOn?`${wrap('min',`<input id="e-min" type="number" min="0" step="1" value="${esc(r.min)}">`,'span2')}
@@ -1753,6 +1864,7 @@ function modalView(){
       <button class="mtab ${modalTab==='pozadavek'?'on':''}" data-a="mtab" data-v="pozadavek">Požadavek</button>
       <button class="mtab ${modalTab==='prijem'?'on':''}" data-a="mtab" data-v="prijem">Nákup/příjem</button>
       <button class="mtab ${modalTab==='prilohy'?'on':''}" data-a="mtab" data-v="prilohy">Přílohy${(r.files&&r.files.length)?` (${r.files.length})`:''}</button>
+      ${r.bo?`<button class="mtab ${modalTab==='cerpani'?'on':''}" data-a="mtab" data-v="cerpani">Čerpání</button>`:''}
       <button class="mtab ${modalTab==='historie'?'on':''}" data-a="mtab" data-v="historie">Historie</button>
     </div>` : '';
   let content;
@@ -1765,6 +1877,7 @@ function modalView(){
     </div><div class="muted" style="font-size:11.5px;padding:0 12px 9px">Údaje se uloží s požadavkem. Když pole Dodavatel přepíšete na jiného, nepoužijí se.</div></div>` : '';
   if(isNew) content = `${roleBar}${preSup}<div class="form">${body}</div>${attBlock}`;
   else if(modalTab==='prijem') content = receiveInfo + supplierInfo;
+  else if(modalTab==='cerpani' && r.bo) content = boDrawView(rows.find(x=>x._id===r._id)||r);
   else if(modalTab==='prilohy') content = attBlock;
   else if(modalTab==='historie') content = histContent;
   else content = `${roleBar}<div class="form">${body}</div>`;
@@ -1791,7 +1904,7 @@ function renderAttachments(r,isNew,attCan){
   const note = isNew
     ? `<div class="attnote">ℹ️ Přílohy se nahrají do úložiště <b>až po uložení požadavku</b> (po kliknutí „Založit požadavek"). Zatím jsou jen připravené.</div>`
     : `<div class="attnote">Soubor otevřeš klikem na název, stáhneš tlačítkem ⬇ (nebo zkus přetáhnout na plochu). Nahrát můžeš i <b>přetažením souboru</b> do dlaždice. Max 5 MB.</div>`;
-  const cats = ATT_CATS.map(c=>{
+  const cats = ATT_CATS.filter(c=>!(c.key==='po'&&boOf(r)&&!(r.files||[]).some(f=>f.cat==='po'))).map(c=>{
     let items='';
     if(isNew){
       items = pendingFiles.map((p,i)=>({p,i})).filter(x=>(x.p.cat||'ostatni')===c.key)
@@ -1801,7 +1914,7 @@ function renderAttachments(r,isNew,attCan){
         .map(x=>`<div class="attrow" draggable="true" data-dl="${x.i}"><a class="attlink" href="${esc(x.f.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Otevřít ${esc(x.f.name)}">📄 ${esc(x.f.name)}</a><span class="attmeta">${x.f.size?esc(fmtSize(x.f.size)):''}${x.f.by?' · '+esc(x.f.by):''}${(()=>{ if(!x.f.shared) return ''; const n=rows.filter(q=>q._id!==r._id&&(q.files||[]).some(g=>g.path===x.f.path)).length; return n?` · <b title="Stejný soubor je připojený i k dalším požadavkům">🔗 sdíleno s ${n}</b>`:''; })()}</span><button class="att-dl" data-a="dl-file" data-v="${x.i}" title="Stáhnout">⬇</button>${attCan?`<button class="att-del" data-a="del-file" data-v="${x.i}" title="Smazat">✕</button>`:''}</div>`).join('');
     }
     return `<div class="attcat">
-      <div class="attcat-h">${esc(c.label)}${(c.key==='nabidka' && !isNew && attCan && P().edit && isRecv2(r) && (r.files||[]).some(f=>f.cat==='nabidka'))?`<button type="button" class="att-read" data-a="offer-read" title="Přečte číslo nabídky z nahrané nabídky a doplní ho do pole NABÍDKA">🔎 Načti číslo</button>`:''}${attCan?`<label class="att-add">+ soubor<input type="file" data-a="upload-file" data-v="${c.key}" accept="${ATT_ACCEPT}" multiple hidden></label>`:''}</div>
+      <div class="attcat-h">${esc(c.key==='dodaci'&&boOf(r)?'Dodací list / předávací protokol':c.label)}${(c.key==='nabidka' && !isNew && attCan && P().edit && isRecv2(r) && (r.files||[]).some(f=>f.cat==='nabidka'))?`<button type="button" class="att-read" data-a="offer-read" title="Přečte číslo nabídky z nahrané nabídky a doplní ho do pole NABÍDKA">🔎 Načti číslo</button>`:''}${attCan?`<label class="att-add">+ soubor<input type="file" data-a="upload-file" data-v="${c.key}" accept="${ATT_ACCEPT}" multiple hidden></label>`:''}</div>
       <div class="attdrop ${attCan?'':'ro'}" data-cat="${c.key}">${items||`<div class="attempty">${attCan?'Přetáhni sem soubor nebo „+ soubor".':'Žádné soubory.'}</div>`}</div>
     </div>`;
   }).join('');
@@ -1838,7 +1951,7 @@ function anaSupplierView(){
     const name=canonSupplier(r.dodavatel), k=supNorm(name)||name.toLowerCase();   // název, ze kterého po očištění nic nezbude, nesmí spadnout mezi „bez dodavatele"
     if(!m.has(k)) m.set(k,{k,name:name||'— bez dodavatele —',eur:0,orders:new Set(),list:[]});
     const x=m.get(k);
-    x.eur+=totalEur(r); x.list.push(r); x.orders.add(String(r.orderNo||'').trim()||r._id);
+    x.eur+=totalEur(r); x.list.push(r); x.orders.add(boOf(r)?'bo:'+r.boId:(String(r.orderNo||'').trim()||r._id));
   });
   const sup=[...m.values()].sort((a,b)=>b.eur-a.eur||a.name.localeCompare(b.name,'cs'));
   const sum=sup.reduce((a,x)=>a+x.eur,0);
@@ -2118,6 +2231,7 @@ function collect(){
   const set={status:g('e-status'),typ:g('e-typ'),sklad:g('e-sklad'),popis:g('e-popis'),duvod:g('e-duvod'),priorita:g('e-priorita'),
     mnozstvi:gnum('e-mnozstvi'),jednotka:g('e-jednotka'),cena:gnum('e-cena'),mena:g('e-mena'),dodavatel:g('e-dodavatel'),vyrobce:g('e-vyrobce'),
     ucet:g('e-ucet'),costcenter:g('e-costcenter'),usek:g('e-usek'),stroj:g('e-stroj'),datum:g('e-datum'),
+    boId:g('e-boid'),
     min:gnum('e-min'),max:gnum('e-max'),url:g('e-url'),notifyEmail:g('e-notify'),poznamka:g('e-poznamka')};
   Object.keys(set).forEach(k=>{if(set[k]!==undefined)editing[k]=set[k];});
   const ns=document.getElementById('e-newstock'); if(ns) editing.newStock=ns.checked;
@@ -2162,7 +2276,7 @@ function validate(){
 }
 const AUTO_FROM=['nový','poptáno'];
 function applyAutoStatus(row,oldStatus,touched){
-  if(row.bo) return null;   // BO se po doplnění budgetu samy neposouvají
+  if(row.bo||boOf(row)) return null;   // BO ani požadavek čerpající z BO se po doplnění ceny samy neposouvají
   if(row.approvedBy||touched) return null;
   if((Number(row.cena)||0)>0 && AUTO_FROM.includes(row.status)){ row.status='ve schvalování'; return `stav ${oldStatus} → ve schvalování (automaticky po doplnění ceny)`; }
   return null;
@@ -2400,7 +2514,7 @@ function renderKeepScroll(){   // okno požadavku po překreslení zůstane na s
   const b=document.querySelector(".modal .modalbody"); if(b) b.scrollTop=s;
   const t2=document.getElementById("ireq-tblwrap"); if(t2) t2.scrollLeft=sl;
 }
-async function handleFiles(fileList,cat){
+async function handleFilesBase(fileList,cat){
   const files=[...(fileList||[])].filter(Boolean); if(!files.length) return;
   cat=cat||'ostatni';
   if(!editing) return;
@@ -3383,7 +3497,7 @@ function syncTopScroll(){
     window.addEventListener('resize',()=>{ const t=document.getElementById('tbltop-inner'), w=document.getElementById('tblwrap'); const tb=w&&w.querySelector('table'); if(t&&tb) t.style.width=tb.scrollWidth+'px'; }); }
 }
 
-const WRITE_ACTIONS=new Set(['new','new-bo','offer-read','save','del','dup','poptat','approve','reject','mgr-apply','mgr-receive','recv-save','sup-save','upload-file','del-file','import-file','import-confirm',
+const WRITE_ACTIONS=new Set(['new','bo-bulk','bo-add','bo-remove','new-bo','offer-read','save','del','dup','poptat','approve','reject','mgr-apply','mgr-receive','recv-save','sup-save','upload-file','del-file','import-file','import-confirm',
   'ireq-open','ireq-file','ireq-create',
   'add-sec','del-sec','add-mach','del-mach','add-acc','del-acc','acc-name','add-cc','del-cc','cc-name','save-rates','req',
   'user-role','user-name','user-email','user-phone','user-team']);
@@ -3454,6 +3568,11 @@ async function act(a,v,el,ev){
       mgrSetFile(v,f); return; }
     case 'mgr-file-clear': mgrFiles[v]=null; break;
     case 'mgr-clear': mgrFiles={po:null,nabidka:null}; mgr={reqNo:'',rfqNo:'',orderNo:'',dssiItem:'',recvQty:'',recvDate:'',docType:'',docNo:'',comment:'',status:'',offerNo:'',qadOrder:'',dlNo:'',datum:''}; break;
+    case 'bo-picker': boPick=(boPick&&editing&&boPick.id===editing._id)?null:{id:editing&&editing._id,sel:new Set()}; renderKeepScroll(); return;
+    case 'bo-pick': if(boPick){ if(el.checked) boPick.sel.add(v); else boPick.sel.delete(v); } return;
+    case 'bo-add':{ if(!boPick) return; const bo=rows.find(x=>x._id===boPick.id); const list=rows.filter(x=>boPick.sel.has(x._id)); if(!list.length){ toast('Nejdřív zaškrtni požadavky.','err'); return; } if(await boAssign(list,bo)) boPick=null; renderKeepScroll(); return; }
+    case 'bo-remove':{ if(!P().edit) return; const x=rows.find(q=>q._id===v), bo=boOf(x); if(!bo) return; if(!await askYes(`Odebrat ${x.poradove} z ${bo.poradove}? Částka se do BO vrátí.`,{title:'Čerpání z BO',ok:'Odebrat'})) return; try{ await updateDoc(doc(db,'requests',v),{boId:'',hist:(x.hist||[]).concat(`${today()} · ${me.name} · odebrán z ${bo.poradove}`)}); }catch(e){ toast(e.message,'err'); } renderKeepScroll(); return; }
+    case 'bo-bulk':{ const bo=rows.find(x=>x._id===mgr.boId); if(!bo){ toast('Vyber BO.','err'); return; } const sel=rows.filter(x=>mgrSel.has(x._id)); if(!sel.length){ toast('Nejdřív zaškrtni požadavky.','err'); return; } if(await boAssign(sel,bo)) mgrSel.clear(); render(); return; }
     case 'mgr-apply': await mgrApply(false); return;
     case 'mgr-receive': await mgrApply(true); return;
     case 'dlg-yes':{
@@ -3477,7 +3596,7 @@ async function act(a,v,el,ev){
       if(editing.newStock===undefined) editing.newStock=(Number(editing.min)||0)>0||(Number(editing.max)||0)>0;
       modalTab='pozadavek'; pendingFiles=[]; recvEdit=false; supEdit=false; uploadBusy=false; errs={};footMsg='';break;}
     case 'dup':{const s=rows.find(r=>r._id===v);
-      editing=Object.assign(JSON.parse(JSON.stringify(s)),{_id:null,poradove:'',status:'nový',datum:'',approvedBy:null,approvedAt:null,hist:[],files:[]});
+      editing=Object.assign(JSON.parse(JSON.stringify(s)),{_id:null,poradove:'',boId:'',status:'nový',datum:'',approvedBy:null,approvedAt:null,hist:[],files:[]});
       if(editing.newStock===undefined) editing.newStock=(Number(editing.min)||0)>0||(Number(editing.max)||0)>0;
       modalTab='pozadavek'; pendingFiles=[]; recvEdit=false; supEdit=false; uploadBusy=false; errs={};footMsg='';break;}
 
@@ -3542,6 +3661,7 @@ async function act(a,v,el,ev){
         const fix=await reqAccCheck();
         if(fix===false){ render(); return; }
         if(!await offerEditCheck()){ render(); return; }
+        if(!editing.bo && !await boCheckSave()){ render(); return; }
         if(fix){ editing.hist=(editing.hist||[]).concat(`${today()} · ${me.name} · účet ${editing.ucet||'—'} → ${fix} (kontrola při zadání Req.č.)`); editing.ucet=fix; }
       }
       try{
@@ -3559,6 +3679,7 @@ async function act(a,v,el,ev){
     case 'del':{
       if(!P().del)return; const r=rows.find(x=>x._id===v);
       if(r.status==='doručeno'){ toast('Doručený požadavek nelze smazat.','err'); return; }
+      if(r.bo&&boSums(r).list.length){ toast('Nejdřív z BO odeberte přiřazené požadavky (karta Čerpání).','err'); return; }
       if(await askYes(`Smazat požadavek ${r.poradove}? Tohle nejde vrátit.`,{title:'Smazání',ok:'Smazat',danger:true})){
         try{await deleteDoc(doc(db,'requests',v));editing=null;toast('Požadavek smazán.','ok');}catch(e){toast('Nešlo smazat: '+e.message,'err');}
       }break;
@@ -3630,6 +3751,7 @@ async function act(a,v,el,ev){
       try{
         const hist=(cur.hist||[]).concat(`${today()} · ${me.name} · nabídka ${fillOffer} (${src==='zadáno ručně'?src:'vyčteno '+src}, tlačítko Načti číslo)`);
         const patch={offerNo:fillOffer,recv2:true,hist};
+        if(f.cat==='dodaci'&&boOf(cur)&&cur.status==='doručeno'&&!files.some(g=>g.cat==='dodaci')){ patch.status='schváleno'; hist.push(`${today()} · ${me.name} · stav → schváleno (smazaný dodací list, částka zpět do rezervace)`); }
         await updateDoc(doc(db,'requests',editing._id),patch); Object.assign(editing,patch);
         toast(`Nabídka ${fillOffer} doplněna ${src}.`,'ok');
       }catch(e){ toast('Uložení selhalo: '+e.message,'err'); }
@@ -3696,6 +3818,7 @@ async function act(a,v,el,ev){
           // bez PO už požadavek není „PO odesláno" ani „PO ve schvalování" → zpět na schváleno (doručené a zamítnuté se nemění)
           if(cur.status==='odesláno'||cur.status==='ve schvalování'){ patch.status='schváleno'; patch.poSentAt=null; clearStat=true; hist.push(`${today()} · ${me.name} · stav → schváleno (smazané PO)`); }
         }
+        if(f.cat==='dodaci'&&boOf(cur)&&cur.status==='doručeno'&&!files.some(g=>g.cat==='dodaci')){ patch.status='schváleno'; hist.push(`${today()} · ${me.name} · stav → schváleno (smazaný dodací list, částka zpět do rezervace)`); }
         await updateDoc(doc(db,'requests',editing._id),patch);
         Object.assign(editing,patch);
         toast('Příloha smazána.'+(clearOffer?' Číslo nabídky vymazáno.':'')+(clearSup?' Údaje z PO vymazány.':'')+(clearStat?' Stav → schváleno.':''),'ok');

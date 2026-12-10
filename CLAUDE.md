@@ -901,3 +901,9 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - Import požadavků: řádek jde označit kliknutím (třída `irpick`, `impReq.picked`) a podbarvuje se pod myší – stejné barvy jako hlavní seznam.
 - Uživatele nejde zakládat z aplikace (formulář odebrán na přání uživatele): účty se zakládají ve Firebase → Authentication, profil `users/{uid}` vznikne sám při prvním přihlášení.
 - Analytika: **Žebříček dodavatelů** (`anaSupplierView`) – jen stavy ve schvalování/odesláno/doručeno, bez BO, řazeno podle obratu v EUR, objednávka = unikátní Order no. (bez čísla = 1 požadavek), řádek se rozklikne na požadavky. Všechny panely Analytiky (Změny stavu, Měsíční náklady, Žebříček) jsou sbalené do nadpisu – `anaPanel(id,title,body)`, otevřené drží `ana.open`.
+
+## Čerpání z BO (nakup.html)
+- Běžný požadavek nese jen `boId`; Vyčerpáno/Rezervováno/Zbývá se počítá z požadavků (`boSums`), nic se neukládá do BO.
+- Přiřadit jde jen požadavek ve stavu „schváleno“ a stejného dodavatele (prázdný se doplní z BO): pole v okně požadavku, karta „Čerpání“ v BO, hromadně ve Správě požadavků.
+- Čerpání potvrzuje příloha `dodaci` (dodací list / předávací protokol) → stav „doručeno“. Bez ní jen rezervace; zamítnuté se nepočítá.
+- Takový požadavek nemá vlastní PO (stavy PO se nenabízí, PO se k němu nevkládá). Překročení budgetu jen po potvrzení. BO s přiřazenými požadavky nejde smazat.
