@@ -457,8 +457,8 @@
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
 <script type="module">
-import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword }
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut }
   from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
   onSnapshot, query, orderBy, serverTimestamp, runTransaction }
@@ -1018,27 +1018,6 @@ function subscribeUsers(){
 async function saveConfig(){
   try{ await setDoc(doc(db,'meta','config'), cfg); }
   catch(e){ toast('Nastavení se neuložilo: '+e.message,'err'); }
-}
-
-/* Založí nový přihlašovací účet (e-mail + heslo) ve Firebase Authentication.
-   Používá dočasnou druhou instanci aplikace, aby vytvořením účtu NEODHLÁSILO
-   admina — ten zůstane přihlášený pod svým účtem. Vrací uid nového účtu.
-   Profil users/{uid} zapisuje ta druhá instance: pravidla dovolují založit
-   záznam jen jeho vlastníkovi, admin za něj nesmí. */
-async function createUserAccount(email,password,profile){
-  const secApp = initializeApp(firebaseConfig,'userCreator');
-  const secAuth = getAuth(secApp);
-  try{
-    try{ initializeAppCheck(secApp,{ provider:new ReCaptchaEnterpriseProvider(APPCHECK_SITE_KEY), isTokenAutoRefreshEnabled:false }); }catch(e){}
-    const cred = await createUserWithEmailAndPassword(secAuth,email,password);
-    const uid = cred.user.uid;
-    try{ await setDoc(doc(getFirestore(secApp),'users',uid),profile); }
-    catch(e){ try{ await cred.user.delete(); }catch(e2){} throw e; }   // ať nezůstane účet bez profilu
-    await signOut(secAuth);
-    return uid;
-  }finally{
-    await deleteApp(secApp);
-  }
 }
 
 /* ==========================================================
@@ -1938,19 +1917,9 @@ function adminView(){
           <td><input type="tel" value="${esc(u.phone||'')}" data-a="user-phone" data-v="${u.uid}" placeholder="+420…"></td>
           <td><select data-a="user-role" data-v="${u.uid}" ${u.uid===me.uid?'disabled':''}>${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${u.role===k?'selected':''}>${v.lvl}. ${v.label}</option>`).join('')}</select></td>
           <td><input value="${esc(u.team||'')}" data-a="user-team" data-v="${u.uid}"></td></tr>`).join('')
-          :'<tr><td colspan="5" class="muted" style="padding:12px">Zatím jen ty. Další lidé se objeví, jakmile se poprvé přihlásí nebo je založíš níže.</td></tr>'}</tbody></table></div>
-      <div class="body" style="border-top:1px solid var(--line)">
-        <div class="sechead"><b>Přidat uživatele</b><span class="muted">založí přihlášení i profil rovnou z aplikace</span></div>
-        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:9px">
-          <div class="f"><label>Jméno</label><input data-draft="nu-name" value="${esc(drafts['nu-name']||'')}" placeholder="Jan Novák"></div>
-          <div class="f"><label>Útvar</label><input data-draft="nu-team" value="${esc(drafts['nu-team']||'')}" placeholder="např. Údržba"></div>
-          <div class="f"><label>E-mail</label><input data-draft="nu-email" type="email" value="${esc(drafts['nu-email']||'')}" placeholder="jan.novak@firma.cz"></div>
-          <div class="f"><label>Počáteční heslo</label><input data-draft="nu-pass" type="text" value="${esc(drafts['nu-pass']||'')}" placeholder="aspoň 6 znaků"></div>
-          <div class="f"><label>Role</label><select data-draft="nu-role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${(drafts['nu-role']||'zadavatel')===k?'selected':''}>${v.lvl}. ${esc(v.label)}</option>`).join('')}</select></div>
-          <div class="f"><label>&nbsp;</label><button class="btn-primary" data-a="add-user">Založit uživatele</button></div>
-        </div>
-        <p class="muted" style="font-size:11px;margin:10px 0 0;line-height:1.55">Zůstaneš přihlášený jako admin; nový účet se založí na pozadí. Počáteční heslo předej člověku a ať si ho po prvním přihlášení změní. <b>Mazání účtů a reset zapomenutého hesla</b> se dělá ve Firebase → Authentication (z aplikace to nejde).</p>
-      </div></div>
+          :'<tr><td colspan="5" class="muted" style="padding:12px">Zatím jen ty. Další lidé se objeví, jakmile se poprvé přihlásí (účty se zakládají ve Firebase).</td></tr>'}</tbody></table></div>
+        <p class="muted" style="font-size:11px;margin:0;padding:10px 14px;border-top:1px solid var(--line);line-height:1.55">Nové účty se zakládají ve <b>Firebase → Authentication</b> (tam se i mažou a resetuje heslo). Uživatel se v tomto seznamu objeví po prvním přihlášení, pak mu tu nastavte roli a útvar.</p>
+      </div>
 
     <div class="panel adm"><h2>Linky a stroje</h2>
       <div class="body">
@@ -3366,7 +3335,7 @@ function syncTopScroll(){
 
 const WRITE_ACTIONS=new Set(['new','new-bo','offer-read','save','del','dup','poptat','approve','reject','mgr-apply','mgr-receive','recv-save','sup-save','upload-file','del-file','import-file','import-confirm',
   'ireq-open','ireq-file','ireq-create',
-  'add-user','add-sec','del-sec','add-mach','del-mach','add-acc','del-acc','acc-name','add-cc','del-cc','cc-name','save-rates','req',
+  'add-sec','del-sec','add-mach','del-mach','add-acc','del-acc','acc-name','add-cc','del-cc','cc-name','save-rates','req',
   'user-role','user-name','user-email','user-phone','user-team']);
 async function act(a,v,el,ev){
   // Pojistka: v režimu „jen pro čtení" neprojde žádná zapisovací akce (i kdyby zbylo tlačítko).
@@ -3794,22 +3763,6 @@ async function act(a,v,el,ev){
       cfg.rates.CZK=Number(document.getElementById('r-czk').value)||cfg.rates.CZK;
       cfg.rates.USD=Number(document.getElementById('r-usd').value)||cfg.rates.USD;
       await saveConfig();toast('Kurzy uloženy.','ok');break;
-    }
-    case 'add-user':{
-      if(!P().admin)return;
-      const name=(drafts['nu-name']||'').trim();
-      const email=(drafts['nu-email']||'').trim();
-      const pass=(drafts['nu-pass']||'');
-      const role=drafts['nu-role']||'zadavatel';
-      const team=(drafts['nu-team']||'').trim()||'—';
-      if(!name||!email||!pass){toast('Vyplň jméno, e-mail i počáteční heslo.','err');return;}
-      if(pass.length<6){toast('Heslo musí mít aspoň 6 znaků.','err');return;}
-      try{
-        await createUserAccount(email,pass,{name,email,role,team,planStrict:true});   // Plánování: jen číst, zápis povolí admin
-        ['nu-name','nu-email','nu-pass','nu-role','nu-team'].forEach(k=>delete drafts[k]);
-        toast('Uživatel '+name+' založen. Předej mu heslo.','ok');
-      }catch(e){ toast('Založení selhalo: '+(String(e.code||'').startsWith('auth/')?authMsg(e.code):(e.message||e.code)),'err'); return; }
-      break;
     }
     case 'user-phone':{ if(!P().admin)return; try{await updateDoc(doc(db,'users',v),{phone:el.value.trim()});}catch(e){toast(e.message,'err');} return; }
     case 'user-role':{ if(!P().admin)return; try{await updateDoc(doc(db,'users',v),{role:el.value});}catch(e){toast(e.message,'err');} return; }

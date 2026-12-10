@@ -899,4 +899,4 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - Okno Import požadavků: šířka min(1600px, 90vw), výška 100vh−116px, nahoře odsazené 84 px, aby ho nepřekrývala hlavička aplikace (z-index 60 > overlay 50); tabulka řádků max 54vh.
 - Import požadavků: při vodorovném posunu stojí vlevo zaškrtávátko, Skladové č. a Popis (position:sticky, pevné šířky 34/110/300 px – při změně pořadí prvních tří sloupců upravit i CSS `.ireq-tbl th:nth-child(1..3)`).
 - Import požadavků: řádek jde označit kliknutím (třída `irpick`, `impReq.picked`) a podbarvuje se pod myší – stejné barvy jako hlavní seznam.
-- Přidat uživatele (Administrace): profil `users/{uid}` zapisuje dočasná druhá instance (nový uživatel sám) – pravidla nedovolí create cizího záznamu; při selhání zápisu se účet v Auth zase smaže.
+- Uživatele nejde zakládat z aplikace (formulář odebrán na přání uživatele): účty se zakládají ve Firebase → Authentication, profil `users/{uid}` vznikne sám při prvním přihlášení.
