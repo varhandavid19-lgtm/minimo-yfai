@@ -2871,7 +2871,7 @@ function ireqView(){
   const pdfBox = impReq.pdfText
     ? `<details class="ireq-pdftext"><summary>📄 Zobrazit text přečtený z PDF (na zkopírování popisů)</summary><pre>${esc(impReq.pdfText.slice(0,20000))}</pre></details>`
     : '';
-  return `<div class="overlay"><div class="modal" style="width:calc(100vw - 28px);max-width:none;height:calc(100vh - 48px)">
+  return `<div class="overlay" style="padding-top:84px"><div class="modal" style="width:min(1600px,90vw);height:calc(100vh - 116px)">
     <h3>+ Import požadavků <span style="font-weight:400;opacity:.8;font-size:12px">z jedné nabídky založíš víc požadavků najednou</span><button class="x" data-a="ireq-close">✕</button></h3>
     <div class="modalbody">
 
@@ -2898,7 +2898,7 @@ function ireqView(){
             <button class="btn-ghost" data-a="ireq-delsel" ${(!selN||impReq.busy)?'disabled':''}>🗑 Odebrat vybrané (${selN})</button>
           </span>
         </div>
-        ${R.length?`<div class="tblwrap" id="ireq-tblwrap" style="max-height:62vh">
+        ${R.length?`<div class="tblwrap" id="ireq-tblwrap" style="max-height:54vh">
           <table class="ireq-tbl"><thead><tr>
             <th class="no-sort" style="width:34px"><input type="checkbox" data-a="ireq-selall" ${R.length&&R.every(r=>impReq.sel.has(r._k))?'checked':''}></th>
             ${IREQ_COLS.map(c=>`<th class="no-sort" style="min-width:${c.w}px">${esc(c.l)}${c.req?' <span class="req">*</span>':''}</th>`).join('')}

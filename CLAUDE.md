@@ -896,5 +896,5 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - BO nemají nic ze schvalování: v seznamu nejsou sloupce Schválit/Schválil, lišta hromadného schválení ani filtry Doplnit datum dodání / Po termínu dodání; ve formuláři chybí Schválit/Zamítnout (`tab==='bo'` / `r.bo`).
 - Import požadavků: u každého řádku sloupec **Skladová položka** (checkbox) + MIN/MAX – zašedlé, po zaškrtnutí aktivní a povinné (MAX ≥ MIN); ukládá se newStock/min/max (IREQ_COLS `chk`/`stock`, sloupce stojí za Důvodem objednání, ireqValidate, ireqCreate).
 - Výběr Linky (formulář i import) překresluje přes `renderKeepScroll()` (zachová posun okna i vodorovný posun tabulky importu), ne holé `render()` – jinak obraz uskočí nahoru/doleva.
-- Okno Import požadavků je téměř přes celou obrazovku (šířka 100vw−28px, výška 100vh−48px, tabulka řádků max 62vh).
+- Okno Import požadavků: šířka min(1600px, 90vw), výška 100vh−116px, nahoře odsazené 84 px, aby ho nepřekrývala hlavička aplikace (z-index 60 > overlay 50); tabulka řádků max 54vh.
 - Import požadavků: při vodorovném posunu stojí vlevo zaškrtávátko, Skladové č. a Popis (position:sticky, pevné šířky 34/110/300 px – při změně pořadí prvních tří sloupců upravit i CSS `.ireq-tbl th:nth-child(1..3)`).
