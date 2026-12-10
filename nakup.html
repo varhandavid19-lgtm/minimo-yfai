@@ -1513,7 +1513,10 @@ async function boRenew(ids){
 /* Uložit v okně požadavku: kontrola změny BO. false = neukládat. */
 async function boCheckSave(){
   const old=rows.find(x=>x._id===editing._id)||{};
-  if((editing.boId||'')===(old.boId||'')) return true;
+  if((editing.boId||'')===(old.boId||'')){
+    if(boOf(editing)&&editing.status==='schváleno') editing.status='odesláno';   // dřív přiřazené: stačí Uložit
+    return true;
+  }
   const bo=boOf(editing), prev=boOf(old);
   const note=t=>{ editing.hist=(editing.hist||[]).concat(`${today()} · ${me.name} · ${t}`); };
   if(!bo){ if(prev){ note('odebrán z '+prev.poradove); if(editing.status==='odesláno'){ editing.status='schváleno'; editing.poSentAt=null; } } return true; }
@@ -1788,7 +1791,7 @@ function modalView(){
         </div>${errs.sklad?`<span class="err">${esc(errs.sklad)}</span>`:''}</div>`}
       ${statusLocked
         ? `<div class="f span2"><label>Stav schvalování</label><div class="ro">${esc(isNew?'nový':statusLabel(r.status||'nový'))}</div><div id="auto-hint" class="autohint grey">${isNew?'Nový požadavek se vždy založí ve stavu „nový". Stav pak mění ručně jen sklad nebo admin.':'Stav mění ručně jen sklad nebo admin — doplnění ceny stav automaticky nezmění.'}</div></div>`
-        : wrap('status',`<select id="e-status">${stList(r.bo,r.status).filter(s=>!boOf(r)||s.k===r.status||s.k!=='ve schvalování').map(s=>`<option value="${esc(s.k)}" ${r.status===s.k?'selected':''}>${esc(s.label||s.k)}</option>`).join('')}</select>`)}
+        : wrap('status',`<select id="e-status">${stList(!!r.bo,r.status).filter(s=>!boOf(r)||s.k===r.status||s.k!=='ve schvalování').map(s=>`<option value="${esc(s.k)}" ${r.status===s.k?'selected':''}>${esc(s.label||s.k)}</option>`).join('')}</select>`)}
       ${r.bo?`<div class="f"><label>Druh požadavku</label><div class="ro">💼 Budgetová objednávka<input id="e-typ" type="hidden" value="Budgetová objednávka"></div></div>`:wrapL('typ','Druh požadavku',`<select id="e-typ">${TYPES.map(t=>`<option ${(r.typ||'Nový požadavek')===t?'selected':''}>${esc(t)}</option>`).join('')}</select>`,'span2')}
       <div class="f"><label>Pořadové číslo</label><div class="ro">${isNew?`<span class="muted">přidělí se po uložení${r.bo?' (BO-rok-9000)':''}</span>`:esc(r.poradove)}</div></div>
       ${wrap('priorita',`<select id="e-priorita">${PRIORITIES.map(p=>`<option ${r.priorita===p.k?'selected':''}>${p.k}</option>`).join('')}</select>`)}
