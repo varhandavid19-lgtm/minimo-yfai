@@ -911,3 +911,4 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - Podmínkou přiřazení je i číslo PL (PL + 6 číslic) v Order no. u BO.
 - BO se vybírá v samostatném okně (`boChoose`) se zaškrtávacími políčky, zaškrtnout jde jen jedna; stejné okno používá i Správa požadavků.
 - Zbývá-li v BO méně než 30 % budgetu (po přiřazení nebo uložení), `boRenew` jednou založí kopii BO ve stavu „nový“; u staré zůstane `boNext`.
+- Tlačítko „Deaktivovat“ v seznamu BO → stav `uzavřeno` (jen BO): nejde z ní čerpat ani se z ní nezakládá kopie.

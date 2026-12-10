@@ -586,11 +586,12 @@ const STATUSES = [
   {k:'ve schvalování', label:'PO ve schvalování', cls:'b-blue'},
   {k:'odesláno',       label:'PO odesláno',       cls:'b-navy'},
   {k:'doručeno',       label:'doručeno',          cls:'b-green'},
-  {k:'zamítnuto',      label:'zamítnuto',         cls:'b-grey'}
+  {k:'zamítnuto',      label:'zamítnuto',         cls:'b-grey'},
+  {k:'uzavřeno',       label:'uzavřeno',          cls:'b-grey'}    // jen BO: deaktivovaná, nejde z ní čerpat
 ];
-/* Správa BO: jen stavy nový / PO ve schvalování / PO odesláno (případný jiný stávající stav zůstane vybratelný). */
-const BO_ST=['nový','ve schvalování','odesláno'];
-const stList=(bo=tab==='bo',cur)=>bo?STATUSES.filter(s=>BO_ST.includes(s.k)||s.k===cur):STATUSES;
+/* Správa BO: jen stavy nový / PO ve schvalování / PO odesláno / uzavřeno (případný jiný stávající stav zůstane vybratelný). */
+const BO_ST=['nový','ve schvalování','odesláno','uzavřeno'];
+const stList=(bo=tab==='bo',cur)=>bo?STATUSES.filter(s=>BO_ST.includes(s.k)||s.k===cur):STATUSES.filter(s=>s.k!=='uzavřeno'||s.k===cur);
 const statusLabel = k => { const d=STATUSES.find(s=>s.k===k); return d?(d.label||d.k):(k||''); };
 const PRIORITIES = [
   {k:'kritická',cls:'b-red'},{k:'vysoká',cls:'b-amber'},{k:'běžná',cls:'b-blue'},{k:'nízká',cls:'b-grey'}
@@ -721,7 +722,7 @@ const T = s=>(window.T?window.T(s):s);
 if(window.registerI18N) window.registerI18N({
   /* stavy a priority (systémové popisky) */
   'nový':'new','poptáno':'inquired','schváleno':'approved','ve schvalování':'in approval',
-  'odesláno':'sent','doručeno':'delivered','zamítnuto':'rejected',
+  'odesláno':'sent','doručeno':'delivered','zamítnuto':'rejected','uzavřeno':'closed',
   'PO ve schvalování':'PO in approval','PO odesláno':'PO sent',
   'nízká':'low','běžná':'normal','vysoká':'high','kritická':'critical',
   'Kritická priorita':'Critical priority',
@@ -954,7 +955,7 @@ const ccLabel = c => c ? (ccName(c)?c+' — '+ccName(c):c) : '';
 /* Podbarvení řádků dle stavu (klíče stavů zůstávají): nový=bílá, poptáno=žlutá,
    schváleno=oranžová, PO ve schvalování=světle modrá, PO odesláno=tmavší modrá,
    doručeno=zelená, zamítnuto=šedá. */
-const ROW_TINT = {'nový':'#ffffff','poptáno':'#fdf7d6','schváleno':'#ffe9d1','ve schvalování':'#e7eefb','odesláno':'#c2d6f5','doručeno':'#d3f1dc','zamítnuto':'#eef1f5'};
+const ROW_TINT = {'nový':'#ffffff','poptáno':'#fdf7d6','schváleno':'#ffe9d1','ve schvalování':'#e7eefb','odesláno':'#c2d6f5','doručeno':'#d3f1dc','zamítnuto':'#eef1f5','uzavřeno':'#e2e5ea'};
 const needsPoptat = r => (Number(r.cena)||0)===0 && r.status==='nový' && !r.approvedBy;
 const toAskGlobal = () => rows.filter(needsPoptat).length;
 
@@ -1165,8 +1166,8 @@ function shell(){
 function visibleRows(){
   let r=rows.filter(x=>!!x.bo===(tab==='bo'));   // BO se evidují zvlášť (záložka Správa BO)
   if(filters.mine) r=r.filter(x=>x.author===me.uid);
-  if(filters.grp==='open') r=r.filter(x=>!['doručeno','zamítnuto'].includes(x.status));
-  else if(filters.grp==='closed') r=r.filter(x=>['doručeno','zamítnuto'].includes(x.status));
+  if(filters.grp==='open') r=r.filter(x=>!['doručeno','zamítnuto','uzavřeno'].includes(x.status));
+  else if(filters.grp==='closed') r=r.filter(x=>['doručeno','zamítnuto','uzavřeno'].includes(x.status));
   else if(filters.grp==='todate') r=r.filter(x=>poDateState(x));
   else if(filters.grp==='nodate') r=r.filter(x=>{ const s=poDateState(x); return s&&s.late; });
   else if(filters.grp==='overdue') r=r.filter(isOverdue);
@@ -1248,8 +1249,8 @@ function listView(){
   const open=dashRows.filter(r=>['nový','ve schvalování','poptáno'].includes(r.status)).length;
   const waiting=dashRows.filter(r=>!r.approvedBy && !['zamítnuto','doručeno'].includes(r.status)).length;
   const toAsk=dashRows.filter(needsPoptat).length;
-  const crit=dashRows.filter(r=>r.priorita==='kritická'&&!['doručeno','zamítnuto'].includes(r.status)).length;
-  const critRows=dashRows.filter(r=>r.priorita==='kritická'&&!['doručeno','zamítnuto'].includes(r.status)).sort((a,b)=>String(a.created).localeCompare(String(b.created)));
+  const crit=dashRows.filter(r=>r.priorita==='kritická'&&!['doručeno','zamítnuto','uzavřeno'].includes(r.status)).length;
+  const critRows=dashRows.filter(r=>r.priorita==='kritická'&&!['doručeno','zamítnuto','uzavřeno'].includes(r.status)).sort((a,b)=>String(a.created).localeCompare(String(b.created)));
   const sumEur=dashRows.filter(r=>r.status!=='zamítnuto').reduce((a,r)=>a+totalEur(r),0);
   const card=(l,v,n,c)=>`<div class="kcard" style="border-left-color:${c}"><div class="lbl">${T(l)}</div><div class="val" style="color:${c}">${v}</div><div class="note">${T(n)}</div></div>`;
   const th=(c,l)=>`<th data-col="${c}" data-a="sort" data-v="${c}">${T(l)}${sort.col===c?(sort.dir===1?' ▲':' ▼'):''}</th>`;
@@ -1261,7 +1262,7 @@ function listView(){
         <span class="cwhere">${esc(r.stroj||r.usek||'—')}</span>
         <span class="badge ${(STATUSES.find(s=>s.k===r.status)||{}).cls}" style="font-size:9px">${esc(statusLabel(r.status))}</span></div>`).join('')}${crit>4?`<div class="note" style="margin-top:4px">…a další ${crit-4}</div>`:''}</div>`:`<div class="note">nevyřízené</div>`}
   </div>`;
-  const closedStatuses=['doručeno','zamítnuto'];
+  const closedStatuses=['doručeno','zamítnuto','uzavřeno'];
   const openCount=rows.filter(r=>!closedStatuses.includes(r.status)).length;
   const closedCount=rows.filter(r=>closedStatuses.includes(r.status)).length;
   const anyFilter = filters.q||filters.grp||filters.status||filters.priorita||filters.ucet||filters.usek||filters.typ||filters.od||filters.do||filters.mine||filters.reqNo||filters.rfqNo||filters.orderNo||Object.values(filters.col||{}).some(Boolean);
@@ -1352,11 +1353,11 @@ function listView(){
       </tr></thead>
       <tbody>
       ${rr.length?rr.map(r=>{
-        const late=r.datum&&r.datum<today()&&!['doručeno','zamítnuto'].includes(r.status);
+        const late=r.datum&&r.datum<today()&&!['doručeno','zamítnuto','uzavřeno'].includes(r.status);
         const dst=poDateState(r);
         // termín přímo v řádku: jen skladník/admin, u otevřeného požadavku s PO
-        const inlineD=P().edit && !['doručeno','zamítnuto'].includes(r.status) && (r.status==='odesláno' || (r.files||[]).some(f=>f.cat==='po'));
-        const crit=r.priorita==='kritická'&&!['doručeno','zamítnuto'].includes(r.status);
+        const inlineD=P().edit && !['doručeno','zamítnuto','uzavřeno'].includes(r.status) && (r.status==='odesláno' || (r.files||[]).some(f=>f.cat==='po'));
+        const crit=r.priorita==='kritická'&&!['doručeno','zamítnuto','uzavřeno'].includes(r.status);
         return `<tr class="${crit?'crit':''} ${manage.on&&mgrSel.has(r._id)?'rowsel':''} ${pickedReq===r._id?'picked':''}" style="--row:${ROW_TINT[r.status]||'#fff'};cursor:pointer" data-a="row-pick" data-v="${r._id}" title="Klikni pro označení, dalším klikem otevřeš detail">
           ${manage.on?`<td class="selcol" data-label="Vybrat" onclick="event.stopPropagation()"><input type="checkbox" data-a="mgr-selrow" data-v="${r._id}" ${mgrSel.has(r._id)?'checked':''}></td>`:''}
           ${tab==='bo'?'':`<td class="selcol aprcol" data-label="Schválit" onclick="event.stopPropagation()" title="${canApr&&!canApproveRow(r)?(r.approvedBy?'Už schválil '+esc(r.approvedBy):'Zamítnutý požadavek nelze schválit'):esc(aprTip)}"><input type="checkbox" data-a="apr-selrow" data-v="${r._id}" ${aprSel.has(r._id)?'checked':''} ${(canApr&&canApproveRow(r))?'':'disabled'}></td>`}
@@ -1382,7 +1383,7 @@ function listView(){
           <td data-col="authorName" class="hide-mobile" data-label="Zadal">${esc(r.authorName||'—')}</td>
           ${tab==='bo'?'':`<td data-col="approvedBy" class="hide-mobile" data-label="Schválil">${r.approvedBy?`<span class="badge b-green">✔ ${esc(r.approvedBy)}</span><div class="muted" style="font-size:10px">${esc(dateCz(r.approvedAt)||'')}</div>`:'<span class="muted">—</span>'}</td>`}
           ${boCells(r)}
-          <td data-col="vymaz" class="hide-mobile" data-label="Výmaz řádku"><button class="rowbtn no" data-a="del" data-v="${r._id}" ${r.status==='doručeno'?'disabled title="Doručený požadavek nelze smazat (ochrana proti omylu)"':(P().del?'':'disabled title="Mazat požadavky může jen skladník/admin"')}>Smazat</button></td>
+          <td data-col="vymaz" class="hide-mobile" data-label="Výmaz řádku">${r.bo&&r.status!=='uzavřeno'&&P().edit?`<button class="rowbtn" data-a="bo-close" data-v="${r._id}" title="Uzavřít BO – dál z ní nepůjde čerpat">Deaktivovat</button> `:''}<button class="rowbtn no" data-a="del" data-v="${r._id}" ${r.status==='doručeno'?'disabled title="Doručený požadavek nelze smazat (ochrana proti omylu)"':(P().del?'':'disabled title="Mazat požadavky může jen skladník/admin"')}>Smazat</button></td>
         </tr>`;}).join('')
       :`<tr><td colspan="${manage.on?25:24}" class="empty">Žádné požadavky neodpovídají filtru.</td></tr>`}
       </tbody>
@@ -1486,7 +1487,7 @@ async function boRenew(ids){
   if(!P().edit) return;
   for(const id of ids){
     const bo=rows.find(x=>x._id===id&&x.bo);
-    if(!bo||bo.boNext||bo.status==='zamítnuto') continue;
+    if(!bo||bo.boNext||bo.status==='zamítnuto'||bo.status==='uzavřeno') continue;
     const s=boSums(bo);
     if(!(s.budget>0) || s.left>=s.budget*BO_RENEW-0.005) continue;
     const ref=doc(db,'requests',id);
@@ -1527,7 +1528,7 @@ async function boCheckSave(){
 /* Po nahrání dodacího listu / protokolu: částka je vyčerpaná, požadavek doručený. */
 async function boAfterDelivery(id){
   const r=(editing&&editing._id===id)?editing:rows.find(x=>x._id===id);
-  if(!r||!boOf(r)||!boDrawn(r)||['doručeno','zamítnuto'].includes(r.status)) return;
+  if(!r||!boOf(r)||!boDrawn(r)||['doručeno','zamítnuto','uzavřeno'].includes(r.status)) return;
   const patch={status:'doručeno', receivedDate:r.receivedDate||today(), hist:(r.hist||[]).concat(`${today()} · ${me.name} · stav ${r.status} → doručeno (dodací list / protokol, čerpání ${boOf(r).poradove})`)};
   try{ await updateDoc(doc(db,'requests',id),patch); Object.assign(r,patch); renderKeepScroll(); offerDeliveryMail(JSON.parse(JSON.stringify(r))); }
   catch(e){ toast('Stav se nepodařilo změnit: '+e.message,'err'); }
@@ -1556,7 +1557,7 @@ function boDrawView(bo){
     <div class="bogrid">${m('Budget',s.budget)}${m('Vyčerpáno',s.drawn)}${m('Rezervováno',s.res)}${m('Zbývá',s.left,s.left<0?'#c0392b':'#1f7a46')}</div>
     <div class="bobar"><i style="width:${pct(s.drawn)}%;background:#1b4b8f"></i><i style="width:${pct(s.res)}%;background:#85b7eb"></i></div>
     ${s.list.length?`<div class="tblwrap"><table><thead><tr><th class="no-sort">Požadavek</th><th class="no-sort">Popis</th><th class="no-sort">Stav</th><th class="no-sort">Čerpání</th><th class="no-sort">Částka</th>${edit?'<th class="no-sort"></th>':''}</tr></thead><tbody>${s.list.map(tr).join('')}</tbody></table></div>`:'<p class="muted">K této BO zatím není přiřazený žádný požadavek.</p>'}
-    ${edit&&!boOpen(bo)?`<p class="muted">Přiřazovat náklady zatím nejde. ${boNeed}.</p>`:''}
+    ${edit&&!boOpen(bo)?`<p class="muted">${bo.status==='uzavřeno'?'BO je uzavřená, nové náklady na ni přiřadit nejde.':`Přiřazovat náklady zatím nejde. ${boNeed}.`}</p>`:''}
     ${edit&&boOpen(bo)?(pick?`<div class="bopick"><b>Schválené požadavky od dodavatele ${esc(bo.dodavatel||'—')}</b>
       ${free.length?free.map(r=>`<label><input type="checkbox" data-a="bo-pick" data-v="${r._id}" ${pick.sel.has(r._id)?'checked':''}> <b>${esc(r.poradove)}</b> ${esc(String(r.popis||r.duvod||'').slice(0,70))} — ${total(r)?num(boVal(r,c))+' '+esc(c):'bez ceny'}</label>`).join(''):'<p class="muted">Žádný volný schválený požadavek tohoto dodavatele.</p>'}
       <div><button class="btn-primary" data-a="bo-add">Přiřadit vybrané</button> <button class="btn-ghost" data-a="bo-picker">Zavřít</button></div></div>`
@@ -2361,7 +2362,7 @@ async function uploadOne(reqId,f,cat){
    u existujícího je rovnou nahraje do úložiště. */
 /* Po nahrání PO se požadavek přepne na „PO odesláno" — jen dopředu: doručené,
    zamítnuté a už odeslané se nemění. */
-const poAdvance = r => !!r && !['odesláno','doručeno','zamítnuto'].includes(r.status);
+const poAdvance = r => !!r && !['odesláno','doručeno','zamítnuto','uzavřeno'].includes(r.status);
 
 /* ---------- PO: číslo nabídky z dokumentu ----------
    Z textu PDF se vyčtou čísla nabídek („Quotation : 26/077", „Nabídka č. …").
@@ -3288,7 +3289,7 @@ async function parseImportFile(file){
 function markDuplicates(items){
   // Duplicity hledáme jen mezi požadavky označenými „Doplnění skladu" a jen v aktivních
   // stavech — položky ve stavu doručeno/zamítnuto se ignorují (můžou se objednat znovu).
-  const open=rows.filter(x=>x.typ==='Doplnění skladu' && !['doručeno','zamítnuto'].includes(x.status));
+  const open=rows.filter(x=>x.typ==='Doplnění skladu' && !['doručeno','zamítnuto','uzavřeno'].includes(x.status));
   return items.map(d=>{ const dup=d.sklad!=='' && open.some(x=>String(x.sklad||'').trim()===d.sklad && (Number(x.mnozstvi)||0)===(Number(d.mnozstvi)||0));
     return {d, dup, sel:!dup}; });
 }
@@ -3549,7 +3550,7 @@ function syncTopScroll(){
     window.addEventListener('resize',()=>{ const t=document.getElementById('tbltop-inner'), w=document.getElementById('tblwrap'); const tb=w&&w.querySelector('table'); if(t&&tb) t.style.width=tb.scrollWidth+'px'; }); }
 }
 
-const WRITE_ACTIONS=new Set(['new','bo-bulk','bo-add','bo-remove','new-bo','offer-read','save','del','dup','poptat','approve','reject','mgr-apply','mgr-receive','recv-save','sup-save','upload-file','del-file','import-file','import-confirm',
+const WRITE_ACTIONS=new Set(['new','bo-close','bo-bulk','bo-add','bo-remove','new-bo','offer-read','save','del','dup','poptat','approve','reject','mgr-apply','mgr-receive','recv-save','sup-save','upload-file','del-file','import-file','import-confirm',
   'ireq-open','ireq-file','ireq-create',
   'add-sec','del-sec','add-mach','del-mach','add-acc','del-acc','acc-name','add-cc','del-cc','cc-name','save-rates','req',
   'user-role','user-name','user-email','user-phone','user-team']);
@@ -3626,6 +3627,7 @@ async function act(a,v,el,ev){
     case 'bo-remove':{ if(!P().edit) return; const x=rows.find(q=>q._id===v), bo=boOf(x); if(!bo) return; if(!await askYes(`Odebrat ${x.poradove} z ${bo.poradove}? Částka se do BO vrátí.`,{title:'Čerpání z BO',ok:'Odebrat'})) return; try{ await updateDoc(doc(db,'requests',v),{boId:'',hist:(x.hist||[]).concat(`${today()} · ${me.name} · odebrán z ${bo.poradove}`)}); }catch(e){ toast(e.message,'err'); } renderKeepScroll(); return; }
     case 'bo-bulk':{ const sel=rows.filter(x=>mgrSel.has(x._id)); if(!sel.length){ toast('Nejdřív zaškrtni požadavky.','err'); return; } const ok=sel.filter(boAssignable); const id=await boChoose(boList().filter(b=>ok.some(r=>boFits(b,r))),'',`Vybráno ${czCount(sel.length)}, přiřadit jde ${ok.length} (jen schválené a ještě bez BO).`); if(!id) return; const bo=rows.find(x=>x._id===id); if(await boAssign(sel,bo)) mgrSel.clear(); render(); return; }
     case 'bo-choose':{ if(!editing||!P().edit) return; collect(); const cur=boOf(editing); const list=boList().filter(b=>boFits(b,editing)); if(cur&&!list.includes(cur)) list.unshift(cur); const id=await boChoose(list,cur?cur._id:'',`${editing.poradove} · ${num(total(editing))} ${editing.mena} · zaškrtnout jde jen jednu BO. Změna se uloží tlačítkem „Uložit změny".`); if(id===null||!editing) return; const el2=document.getElementById('e-boid'); if(el2) el2.value=id; editing.boId=id; renderKeepScroll(); return; }
+    case 'bo-close':{ if(!P().edit) return; const bo=rows.find(x=>x._id===v&&x.bo); if(!bo||bo.status==='uzavřeno') return; const s=boSums(bo); if(!await askYes(`Uzavřít ${bo.poradove}?\n\nZbývá nevyčerpáno: ${num(s.left)} ${bo.mena}${s.res?`\nRezervováno (čeká na dodací list): ${num(s.res)} ${bo.mena}`:''}\n\nDál z ní nepůjde čerpat.`,{title:'Deaktivace BO',ok:'Deaktivovat',danger:true})) return; try{ await updateDoc(doc(db,'requests',v),{status:'uzavřeno',hist:(bo.hist||[]).concat(`${today()} · ${me.name} · stav ${bo.status} → uzavřeno (deaktivace)`)}); toast(bo.poradove+' uzavřena.','ok'); }catch(e){ toast('Uzavření selhalo: '+e.message,'err'); } return; }
     case 'mgr-apply': await mgrApply(false); return;
     case 'mgr-receive': await mgrApply(true); return;
     case 'dlg-yes':{
