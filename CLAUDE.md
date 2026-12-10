@@ -912,3 +912,4 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - BO se vybírá v samostatném okně (`boChoose`) se zaškrtávacími políčky, zaškrtnout jde jen jedna; stejné okno používá i Správa požadavků.
 - Zbývá-li v BO méně než 30 % budgetu (po přiřazení nebo uložení), `boRenew` jednou založí kopii BO ve stavu „nový“; u staré zůstane `boNext`.
 - Tlačítko „Deaktivovat“ v seznamu BO → stav `uzavřeno` (jen BO): nejde z ní čerpat ani se z ní nezakládá kopie.
+- Přiřazením k BO se požadavek přepne na „PO odesláno“ (`poSentAt`), odebráním zpět na „schváleno“; dodací list → „doručeno“.

@@ -1473,7 +1473,9 @@ async function boAssign(list,bo){
   for(const r of ok){
     const patch={boId:bo._id, hist:(r.hist||[]).concat(`${today()} · ${me.name} · přiřazen k ${bo.poradove}`)};
     if(!String(r.dodavatel||'').trim()) patch.dodavatel=bo.dodavatel||'';
-    if(boDrawn(r)) patch.status='doručeno';
+    patch.status=boDrawn(r)?'doručeno':'odesláno';
+    if(patch.status==='odesláno') patch.poSentAt=today();
+    patch.hist=patch.hist.concat(`${today()} · ${me.name} · stav ${r.status} → ${patch.status} (čerpání z BO)`);
     try{ await updateDoc(doc(db,'requests',r._id),patch); n++; }catch(e){ toast('Přiřazení selhalo: '+e.message,'err'); }
   }
   if(n) toast(`${czCount(n)} v ${bo.poradove}.`+(noPrice?` Bez ceny: ${noPrice}.`:''),'ok');
@@ -1514,15 +1516,15 @@ async function boCheckSave(){
   if((editing.boId||'')===(old.boId||'')) return true;
   const bo=boOf(editing), prev=boOf(old);
   const note=t=>{ editing.hist=(editing.hist||[]).concat(`${today()} · ${me.name} · ${t}`); };
-  if(!bo){ if(prev) note('odebrán z '+prev.poradove); return true; }
+  if(!bo){ if(prev){ note('odebrán z '+prev.poradove); if(editing.status==='odesláno'){ editing.status='schváleno'; editing.poSentAt=null; } } return true; }
   if(!boOpen(bo)){ await info(`Na ${bo.poradove} nejde přiřadit. ${boNeed}.`); return false; }
-  if(editing.status!=='schváleno'){ await info('K BO jde přiřadit jen požadavek ve stavu „schváleno".'); return false; }
+  if(editing.status!=='schváleno' && !(prev && editing.status==='odesláno')){ await info('K BO jde přiřadit jen požadavek ve stavu „schváleno".'); return false; }
   if(!boFits(bo,editing)){ await info(`${bo.poradove} je pro dodavatele ${bo.dodavatel||'—'}, požadavek má ${editing.dodavatel}.`); return false; }
   const add=boVal(editing,bo.mena);
   if(add-boSums(bo).left>0.005 && !await askYes(boOverText(bo,add),{title:'Překročení budgetu',ok:'Přiřadit'})) return false;
   if(!String(editing.dodavatel||'').trim()) editing.dodavatel=bo.dodavatel||'';
   note('přiřazen k '+bo.poradove);
-  if(boDrawn(editing)) editing.status='doručeno';
+  editing.status=boDrawn(editing)?'doručeno':'odesláno';
   return true;
 }
 /* Po nahrání dodacího listu / protokolu: částka je vyčerpaná, požadavek doručený. */
@@ -1630,7 +1632,7 @@ async function mgrApply(receiveComplete){
   if(!P().edit){ toast('Na hromadné úpravy nemáš právo.','err'); return; }
   const sel=rows.filter(r=>mgrSel.has(r._id));
   if(!sel.length){ toast('Nejdřív zaškrtni aspoň jeden požadavek.','err'); return; }
-  if(!receiveComplete && (mgr.status==='ve schvalování'||mgr.status==='odesláno'||String(mgr.orderNo||'').trim()) && sel.some(boOf)){ toast('Mezi vybranými jsou požadavky čerpající z BO, ty vlastní PO nemají.','err'); return; }
+  if(!receiveComplete && (mgr.status==='ve schvalování'||String(mgr.orderNo||'').trim()) && sel.some(boOf)){ toast('Mezi vybranými jsou požadavky čerpající z BO, ty vlastní PO nemají.','err'); return; }
   if(!receiveComplete){
     const anyField = mgr.reqNo!==''||mgr.rfqNo!==''||mgr.orderNo!==''||mgr.dssiItem!==''||mgr.recvQty!==''||mgr.recvDate!==''||mgr.docType!==''||mgr.docNo!==''||mgr.comment!==''||mgr.status!==''||mgr.offerNo!==''||mgr.qadOrder!==''||mgr.dlNo!==''||mgr.datum!==''||!!mgrFiles.po||!!mgrFiles.nabidka;
     if(!anyField){ toast('Vyplň aspoň jedno políčko, které se má změnit.','err'); return; }
@@ -1786,7 +1788,7 @@ function modalView(){
         </div>${errs.sklad?`<span class="err">${esc(errs.sklad)}</span>`:''}</div>`}
       ${statusLocked
         ? `<div class="f span2"><label>Stav schvalování</label><div class="ro">${esc(isNew?'nový':statusLabel(r.status||'nový'))}</div><div id="auto-hint" class="autohint grey">${isNew?'Nový požadavek se vždy založí ve stavu „nový". Stav pak mění ručně jen sklad nebo admin.':'Stav mění ručně jen sklad nebo admin — doplnění ceny stav automaticky nezmění.'}</div></div>`
-        : wrap('status',`<select id="e-status">${stList(r.bo,r.status).filter(s=>!boOf(r)||s.k===r.status||(s.k!=='ve schvalování'&&s.k!=='odesláno')).map(s=>`<option value="${esc(s.k)}" ${r.status===s.k?'selected':''}>${esc(s.label||s.k)}</option>`).join('')}</select>`)}
+        : wrap('status',`<select id="e-status">${stList(r.bo,r.status).filter(s=>!boOf(r)||s.k===r.status||s.k!=='ve schvalování').map(s=>`<option value="${esc(s.k)}" ${r.status===s.k?'selected':''}>${esc(s.label||s.k)}</option>`).join('')}</select>`)}
       ${r.bo?`<div class="f"><label>Druh požadavku</label><div class="ro">💼 Budgetová objednávka<input id="e-typ" type="hidden" value="Budgetová objednávka"></div></div>`:wrapL('typ','Druh požadavku',`<select id="e-typ">${TYPES.map(t=>`<option ${(r.typ||'Nový požadavek')===t?'selected':''}>${esc(t)}</option>`).join('')}</select>`,'span2')}
       <div class="f"><label>Pořadové číslo</label><div class="ro">${isNew?`<span class="muted">přidělí se po uložení${r.bo?' (BO-rok-9000)':''}</span>`:esc(r.poradove)}</div></div>
       ${wrap('priorita',`<select id="e-priorita">${PRIORITIES.map(p=>`<option ${r.priorita===p.k?'selected':''}>${p.k}</option>`).join('')}</select>`)}
@@ -3624,7 +3626,7 @@ async function act(a,v,el,ev){
     case 'bo-picker': boPick=(boPick&&editing&&boPick.id===editing._id)?null:{id:editing&&editing._id,sel:new Set()}; renderKeepScroll(); return;
     case 'bo-pick': if(boPick){ if(el.checked) boPick.sel.add(v); else boPick.sel.delete(v); } return;
     case 'bo-add':{ if(!boPick) return; const bo=rows.find(x=>x._id===boPick.id); const list=rows.filter(x=>boPick.sel.has(x._id)); if(!list.length){ toast('Nejdřív zaškrtni požadavky.','err'); return; } if(await boAssign(list,bo)) boPick=null; renderKeepScroll(); return; }
-    case 'bo-remove':{ if(!P().edit) return; const x=rows.find(q=>q._id===v), bo=boOf(x); if(!bo) return; if(!await askYes(`Odebrat ${x.poradove} z ${bo.poradove}? Částka se do BO vrátí.`,{title:'Čerpání z BO',ok:'Odebrat'})) return; try{ await updateDoc(doc(db,'requests',v),{boId:'',hist:(x.hist||[]).concat(`${today()} · ${me.name} · odebrán z ${bo.poradove}`)}); }catch(e){ toast(e.message,'err'); } renderKeepScroll(); return; }
+    case 'bo-remove':{ if(!P().edit) return; const x=rows.find(q=>q._id===v), bo=boOf(x); if(!bo) return; if(!await askYes(`Odebrat ${x.poradove} z ${bo.poradove}? Částka se do BO vrátí.`,{title:'Čerpání z BO',ok:'Odebrat'})) return; try{ await updateDoc(doc(db,'requests',v),{boId:'',...(x.status==='odesláno'?{status:'schváleno',poSentAt:null}:{}),hist:(x.hist||[]).concat(`${today()} · ${me.name} · odebrán z ${bo.poradove}`)}); }catch(e){ toast(e.message,'err'); } renderKeepScroll(); return; }
     case 'bo-bulk':{ const sel=rows.filter(x=>mgrSel.has(x._id)); if(!sel.length){ toast('Nejdřív zaškrtni požadavky.','err'); return; } const ok=sel.filter(boAssignable); const id=await boChoose(boList().filter(b=>ok.some(r=>boFits(b,r))),'',`Vybráno ${czCount(sel.length)}, přiřadit jde ${ok.length} (jen schválené a ještě bez BO).`); if(!id) return; const bo=rows.find(x=>x._id===id); if(await boAssign(sel,bo)) mgrSel.clear(); render(); return; }
     case 'bo-choose':{ if(!editing||!P().edit) return; collect(); const cur=boOf(editing); const list=boList().filter(b=>boFits(b,editing)); if(cur&&!list.includes(cur)) list.unshift(cur); const id=await boChoose(list,cur?cur._id:'',`${editing.poradove} · ${num(total(editing))} ${editing.mena} · zaškrtnout jde jen jednu BO. Změna se uloží tlačítkem „Uložit změny".`); if(id===null||!editing) return; const el2=document.getElementById('e-boid'); if(el2) el2.value=id; editing.boId=id; renderKeepScroll(); return; }
     case 'bo-close':{ if(!P().edit) return; const bo=rows.find(x=>x._id===v&&x.bo); if(!bo||bo.status==='uzavřeno') return; const s=boSums(bo); if(!await askYes(`Uzavřít ${bo.poradove}?\n\nZbývá nevyčerpáno: ${num(s.left)} ${bo.mena}${s.res?`\nRezervováno (čeká na dodací list): ${num(s.res)} ${bo.mena}`:''}\n\nDál z ní nepůjde čerpat.`,{title:'Deaktivace BO',ok:'Deaktivovat',danger:true})) return; try{ await updateDoc(doc(db,'requests',v),{status:'uzavřeno',hist:(bo.hist||[]).concat(`${today()} · ${me.name} · stav ${bo.status} → uzavřeno (deaktivace)`)}); toast(bo.poradove+' uzavřena.','ok'); }catch(e){ toast('Uzavření selhalo: '+e.message,'err'); } return; }
@@ -3807,7 +3809,7 @@ async function act(a,v,el,ev){
       try{
         const hist=(cur.hist||[]).concat(`${today()} · ${me.name} · nabídka ${fillOffer} (${src==='zadáno ručně'?src:'vyčteno '+src}, tlačítko Načti číslo)`);
         const patch={offerNo:fillOffer,recv2:true,hist};
-        if(f.cat==='dodaci'&&boOf(cur)&&cur.status==='doručeno'&&!files.some(g=>g.cat==='dodaci')){ patch.status='schváleno'; hist.push(`${today()} · ${me.name} · stav → schváleno (smazaný dodací list, částka zpět do rezervace)`); }
+        if(f.cat==='dodaci'&&boOf(cur)&&cur.status==='doručeno'&&!files.some(g=>g.cat==='dodaci')){ patch.status='odesláno'; hist.push(`${today()} · ${me.name} · stav → PO odesláno (smazaný dodací list, částka zpět do rezervace)`); }
         await updateDoc(doc(db,'requests',editing._id),patch); Object.assign(editing,patch);
         toast(`Nabídka ${fillOffer} doplněna ${src}.`,'ok');
       }catch(e){ toast('Uložení selhalo: '+e.message,'err'); }
@@ -3874,7 +3876,7 @@ async function act(a,v,el,ev){
           // bez PO už požadavek není „PO odesláno" ani „PO ve schvalování" → zpět na schváleno (doručené a zamítnuté se nemění)
           if(cur.status==='odesláno'||cur.status==='ve schvalování'){ patch.status='schváleno'; patch.poSentAt=null; clearStat=true; hist.push(`${today()} · ${me.name} · stav → schváleno (smazané PO)`); }
         }
-        if(f.cat==='dodaci'&&boOf(cur)&&cur.status==='doručeno'&&!files.some(g=>g.cat==='dodaci')){ patch.status='schváleno'; hist.push(`${today()} · ${me.name} · stav → schváleno (smazaný dodací list, částka zpět do rezervace)`); }
+        if(f.cat==='dodaci'&&boOf(cur)&&cur.status==='doručeno'&&!files.some(g=>g.cat==='dodaci')){ patch.status='odesláno'; hist.push(`${today()} · ${me.name} · stav → PO odesláno (smazaný dodací list, částka zpět do rezervace)`); }
         await updateDoc(doc(db,'requests',editing._id),patch);
         Object.assign(editing,patch);
         toast('Příloha smazána.'+(clearOffer?' Číslo nabídky vymazáno.':'')+(clearSup?' Údaje z PO vymazány.':'')+(clearStat?' Stav → schváleno.':''),'ok');
