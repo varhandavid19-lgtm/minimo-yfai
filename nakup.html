@@ -768,7 +768,7 @@ if(window.registerI18N) window.registerI18N({
   'Jen nákupní požadavky':'Purchase requests only','Doplnění i požadavky':'Replenishment and requests',
   'Doplnění skladu':'Stock replenishment','Ukazatele za období:':'Indicators for the period:',
   'Tento rok':'This year','z':'of','požadavků':'requests','záznamů':'records','celá historie':'full history',
-  'Filtr stavu:':'Status filter:','Otevřené požadavky':'Open requests','Uzavřené požadavky':'Closed requests','Od':'From',
+  'Filtr stavu:':'Status filter:','Otevřené požadavky':'Open requests','Uzavřené požadavky':'Closed requests','BO k čerpání':'BOs for drawing','Uzavřené BO':'Closed BOs','Od':'From',
   'K poptání u dodavatele':'For inquiry with supplier','Hodnota požadavků':'Request value',
   'poptáno · nový · ve schvalování':'inquired · new · in approval','nové požadavky bez ceny':'new requests without price',
   'za období, bez zamítnutých · kurz ':'for the period, excluding rejected · rate ',
@@ -1296,8 +1296,8 @@ function listView(){
     <div class="legend">
       <span class="lg-h">Filtr stavu:</span>
       <button class="stchip grp ${(!filters.grp&&!filters.status)?'on':''}" data-a="flt-all" title="Zobrazit všechny">${T('Vše')} (${rows.length})</button>
-      <button class="stchip grp ${filters.grp==='open'?'on':''}" data-a="flt-grp" data-v="open"><i style="background:#e7eefb"></i>${T('Otevřené požadavky')} (${openCount})</button>
-      <button class="stchip grp ${filters.grp==='closed'?'on':''}" data-a="flt-grp" data-v="closed"><i style="background:#eef1f5"></i>${T('Uzavřené požadavky')} (${closedCount})</button>
+      <button class="stchip grp ${filters.grp==='open'?'on':''}" data-a="flt-grp" data-v="open"><i style="background:#e7eefb"></i>${T(tab==='bo'?'BO k čerpání':'Otevřené požadavky')} (${openCount})</button>
+      <button class="stchip grp ${filters.grp==='closed'?'on':''}" data-a="flt-grp" data-v="closed"><i style="background:#eef1f5"></i>${T(tab==='bo'?'Uzavřené BO':'Uzavřené požadavky')} (${closedCount})</button>
       ${tab==='bo'?'':`<button class="stchip grp ${filters.grp==='todate'?'on':''}" data-a="flt-grp" data-v="todate" title="PO odesláno a sloupec Dodání je prázdný"><i style="background:#fff;border:1px solid #c0392b"></i>${T('Doplnit datum dodání')} (${rows.filter(r=>poDateState(r)).length})</button>
       ${(n=>n?`<button class="stchip grp ${filters.grp==='nodate'?'on':''}" data-a="flt-grp" data-v="nodate" style="border-color:#c0392b;color:#c0392b;font-weight:700" title="PO odesláno před více než ${PO_CONFIRM_DAYS} pracovními dny a sloupec Dodání je prázdný"><i style="background:#c0392b"></i>⚠ ${T('Chybí termín dodání')} (${n})</button>`:'')(rows.filter(r=>{ const s=poDateState(r); return s&&s.late; }).length)}
       <button class="stchip grp ${filters.grp==='overdue'?'on':''}" data-a="flt-grp" data-v="overdue" style="border-color:#c0392b;color:#c0392b" title="Požadavky ve stavu PO odesláno, jejichž termín dodání (sloupec Dodání) už uplynul"><i style="background:#f8d2ce;border:1px solid #c0392b"></i>⏰ ${T('Po termínu dodání')} (${rows.filter(isOverdue).length})</button>`}
