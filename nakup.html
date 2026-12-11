@@ -594,7 +594,7 @@ const STATUSES = [
 const BO_ST=['nový','ve schvalování','odesláno','uzavřeno'];
 const stList=(bo=tab==='bo',cur)=>bo?STATUSES.filter(s=>BO_ST.includes(s.k)||s.k===cur):STATUSES.filter(s=>s.k!=='uzavřeno'||s.k===cur);
 /* Správa BO má jen pět filtrů: Vše, nový, PO ve schvalování, BO k čerpání (= PO odesláno), Uzavřené BO. */
-const boChips=(closedN,rows)=>[['nový','nový'],['ve schvalování','PO ve schvalování'],['odesláno','BO k čerpání']]
+const boChips=(closedN,rows)=>[['nový','nový'],['ve schvalování','PO ve schvalování'],['odesláno','PO odesláno - BO k čerpání']]
   .map(([k,l])=>`<button class="stchip ${filters.status===k?'on':''}" data-a="flt-status" data-v="${k}"><i style="background:${ROW_TINT[k]}"></i>${T(l)} (${rows.filter(r=>r.status===k).length})</button>`).join('')
   +`<button class="stchip grp ${filters.grp==='closed'?'on':''}" data-a="flt-grp" data-v="closed"><i style="background:#eef1f5"></i>${T('Uzavřené BO')} (${closedN})</button>`;
 const statusLabel = k => { const d=STATUSES.find(s=>s.k===k); return d?(d.label||d.k):(k||''); };
