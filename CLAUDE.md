@@ -919,3 +919,4 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - Žebříček dodavatelů (Analytika): když požadavek nemá dodavatele, počítá se pod výrobcem (jen v žebříčku, data se nemění).
 - Řádek „— bez dodavatele —“ je v žebříčku vždy první, bez pořadového čísla a nepočítá se do počtu dodavatelů.
 - Správa BO má jen filtry Vše, nový, PO ve schvalování, „PO odesláno - BO k čerpání“ a Uzavřené BO (`boChips`).
+- Tlačítko Správa BO má červené upozornění s počtem automaticky založených BO, které jsou ještě ve stavu „nový“ (`boBtn`).

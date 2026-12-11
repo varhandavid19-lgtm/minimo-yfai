@@ -147,6 +147,8 @@
   .btn-manage:hover{background:#eef3fb}
   .btn-manage.on{background:var(--navy-2);color:#fff}
   .btn-manage.drag{background:var(--navy-2);color:#fff;box-shadow:0 0 0 3px rgba(37,90,158,.35)}
+  .bonew{display:inline-block;margin-left:8px;min-width:20px;padding:1px 7px;border-radius:10px;background:#c0392b;color:#fff;font-size:12px;font-weight:800;line-height:18px}
+  .btn-manage.has-new{border:2px solid #c0392b}
   .colshead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
   .colsgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
   .colrow{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:#fff;cursor:pointer}
@@ -594,6 +596,9 @@ const STATUSES = [
 const BO_ST=['nový','ve schvalování','odesláno','uzavřeno'];
 const stList=(bo=tab==='bo',cur)=>bo?STATUSES.filter(s=>BO_ST.includes(s.k)||s.k===cur):STATUSES.filter(s=>s.k!=='uzavřeno'||s.k===cur);
 /* Správa BO má jen pět filtrů: Vše, nový, PO ve schvalování, BO k čerpání (= PO odesláno), Uzavřené BO. */
+/* BO, které systém založil sám (odkazuje na ně `boNext` staré BO) a ještě jsou ve stavu nový → upozornění na tlačítku Správa BO. */
+const boBtn=()=>{ const n=rows.filter(x=>x.bo&&x.status==='nový'&&rows.some(o=>o.boNext===x._id||o.boNext===x.poradove)).length;
+  return `<button class="btn-manage ${tab==='bo'?'on':''} ${n?'has-new':''}" data-a="tab" data-v="bo" title="${n?`Systém sám založil novou BO (${n}) – čeká ve stavu „nový“`:'Správa budgetových objednávek'}">💼 Správa BO${n?`<span class="bonew">${n} nová</span>`:''}</button>`; };
 const boChips=(closedN,rows)=>[['nový','nový'],['ve schvalování','PO ve schvalování'],['odesláno','PO odesláno - BO k čerpání']]
   .map(([k,l])=>`<button class="stchip ${filters.status===k?'on':''}" data-a="flt-status" data-v="${k}"><i style="background:${ROW_TINT[k]}"></i>${T(l)} (${rows.filter(r=>r.status===k).length})</button>`).join('')
   +`<button class="stchip grp ${filters.grp==='closed'?'on':''}" data-a="flt-grp" data-v="closed"><i style="background:#eef1f5"></i>${T('Uzavřené BO')} (${closedN})</button>`;
@@ -1291,7 +1296,7 @@ function listView(){
     ${card('Hodnota požadavků',num(sumEur,0)+' €',T('za období, bez zamítnutých · kurz ')+num(cfg.rates.CZK,2)+' CZK/EUR','#6b46c1')}
   </div>
   ${roleNotice()}
-  ${tab==='bo'?`<div class="newbar">${isNakupRO()?'':'<button class="btn-new" data-a="new-bo">+ Založit novou BO</button>'}<span class="muted">💼 Budgetové objednávky mají vlastní číslování <b>BO-rok-9000</b> a nejsou v seznamu běžných požadavků.</span></div>`:isNakupRO()?'<div class="notice">👁️ Tento modul máte <b>jen pro čtení</b> – požadavky vidíte, ale nemůžete je zakládat ani upravovat.</div><div class="newbar"><button class="btn-manage" data-a="tab" data-v="dodavatele">🔎 Dodavatelé</button></div>':`<div class="newbar"><button class="btn-new" data-a="new">+ Nový požadavek</button><button class="btn-imp" data-a="ireq-open" title="Nahraj nabídku a založ z ní víc požadavků najednou">+ Import požadavků</button>${P().edit?`<button class="btn-manage ${manage.on?'on':''}" data-a="toggle-manage" title="Hromadné doplňování údajů a změna stavu">⚙ Správa požadavků</button><button class="btn-manage ${tab==='bo'?'on':''}" data-a="tab" data-v="bo" title="Správa budgetových objednávek">💼 Správa BO</button><label class="btn-manage" id="import-drop" style="cursor:pointer" title="Import podlimitních položek z Maxima — klikni a vyber Excel, nebo sem přetáhni soubor">📥 Import z Maxima<input type="file" data-a="import-file" accept=".xlsx,.xls" hidden></label>`:''}<button class="btn-manage ${colPanel?'on':''}" data-a="toggle-cols" title="Vyber, které sloupce zobrazit, a jejich šířku">🧩 Sloupce</button><button class="btn-manage" data-a="tab" data-v="dodavatele" title="Kde poptat díl nebo materiál — hledání ve Supplier listu z QAD">🔎 Dodavatelé</button></div>`}
+  ${tab==='bo'?`<div class="newbar">${isNakupRO()?'':'<button class="btn-new" data-a="new-bo">+ Založit novou BO</button>'}<span class="muted">💼 Budgetové objednávky mají vlastní číslování <b>BO-rok-9000</b> a nejsou v seznamu běžných požadavků.</span></div>`:isNakupRO()?'<div class="notice">👁️ Tento modul máte <b>jen pro čtení</b> – požadavky vidíte, ale nemůžete je zakládat ani upravovat.</div><div class="newbar"><button class="btn-manage" data-a="tab" data-v="dodavatele">🔎 Dodavatelé</button></div>':`<div class="newbar"><button class="btn-new" data-a="new">+ Nový požadavek</button><button class="btn-imp" data-a="ireq-open" title="Nahraj nabídku a založ z ní víc požadavků najednou">+ Import požadavků</button>${P().edit?`<button class="btn-manage ${manage.on?'on':''}" data-a="toggle-manage" title="Hromadné doplňování údajů a změna stavu">⚙ Správa požadavků</button>${boBtn()}<label class="btn-manage" id="import-drop" style="cursor:pointer" title="Import podlimitních položek z Maxima — klikni a vyber Excel, nebo sem přetáhni soubor">📥 Import z Maxima<input type="file" data-a="import-file" accept=".xlsx,.xls" hidden></label>`:''}<button class="btn-manage ${colPanel?'on':''}" data-a="toggle-cols" title="Vyber, které sloupce zobrazit, a jejich šířku">🧩 Sloupce</button><button class="btn-manage" data-a="tab" data-v="dodavatele" title="Kde poptat díl nebo materiál — hledání ve Supplier listu z QAD">🔎 Dodavatelé</button></div>`}
   ${colPanel?colsPanel():''}
   ${(manage.on&&P().edit)?mgrPanel():''}
   <div class="panel">
