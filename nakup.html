@@ -1808,12 +1808,12 @@ function modalView(){
   const confSup=confirmedSuppliers();
   const dodavatele=confSup.length ? confSup : [...new Set(rows.map(x=>x.dodavatel).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'cs'));
   const stockOn=!!r.newStock;
-  const isTxt = r.sklad==='TXT';
+  const isTxt = r.sklad==='TXT' && !r.servis;   // starší záznam s oběma se ukáže jako SERVIS
   const statusLocked = !P().edit;   // stav mění jen sklad/admin; ostatní (i autor u „nový") vidí jen náhled stavu
   const body = ed ? `
       ${r.bo?'':`<div class="f span2 ${errs.sklad?'invalid':''}"><label>${lab('sklad')}</label>
         <div class="inline">
-          <input id="e-sklad" value="${esc(r.sklad)}" placeholder="SKL-… (nebo TXT)" ${isTxt?'disabled':''}>
+          <input id="e-sklad" value="${esc(r.servis&&r.sklad==='TXT'?'':r.sklad)}" placeholder="SKL-… (nebo TXT)" ${isTxt?'disabled':''}>
           <button type="button" class="iconbtn" data-a="qr-open" title="Naskenovat QR / čárový kód">📷</button>
           <div class="chkcol"><label class="txtchk" title="Položka nemá skladové číslo"><input type="checkbox" id="e-txt" ${isTxt?'checked':''}>TXT</label><label class="txtchk"><input type="checkbox" id="e-servis" ${r.servis?'checked':''}>SERVIS</label></div>
         </div>${errs.sklad?`<span class="err">${esc(errs.sklad)}</span>`:''}</div>`}
@@ -2358,6 +2358,7 @@ function collect(){
   Object.keys(set).forEach(k=>{if(set[k]!==undefined)editing[k]=set[k];});
   const ns=document.getElementById('e-newstock'); if(ns) editing.newStock=ns.checked;
   const sv=document.getElementById('e-servis'); if(sv) editing.servis=sv.checked;
+  if(editing.servis && editing.sklad==='TXT') editing.sklad='';   // SERVIS a TXT se vylučují
   // editace sekce Příjem/sklad (jen pokud jsou její pole na stránce)
   // — čte se jen pole, které na stránce opravdu je (staré a nové rozložení mají jiná pole)
   if(document.getElementById('e-reqno')){
@@ -3562,16 +3563,16 @@ function bind(){
   const m=document.getElementById('f-mine');if(m)m.onchange=()=>{filters.mine=m.checked;render();};
   ['e-cena','e-mnozstvi'].forEach(id=>{const el=document.getElementById(id);if(el){el.oninput=recalc;el.onchange=recalc;}});
   const mena=document.getElementById('e-mena');if(mena)mena.onchange=()=>{collect();renderKeepScroll();};  // změna měny překreslí (přepočet EUR)
-  const tx=document.getElementById('e-txt');if(tx)tx.onchange=()=>{collect();editing.sklad=tx.checked?'TXT':(editing.sklad==='TXT'?'':editing.sklad);renderKeepScroll();};
+  const tx=document.getElementById('e-txt');if(tx)tx.onchange=()=>{const s=document.getElementById('e-servis'); if(tx.checked&&s) s.checked=false; collect();editing.sklad=tx.checked?'TXT':(editing.sklad==='TXT'?'':editing.sklad);renderKeepScroll();};
   document.querySelectorAll('[data-draft]').forEach(el=>{const h=()=>{drafts[el.dataset.draft]=el.value;};el.oninput=h;el.onchange=h;});
   // políčka panelu Správa požadavků — drží se ve stavu, aby přežila překreslení (živá data z Firestore)
   document.querySelectorAll('[data-mg]').forEach(el=>{const h=()=>{mgr[el.dataset.mg]=el.value;};el.oninput=h;el.onchange=h;});
   const us=document.getElementById('e-usek');if(us)us.onchange=()=>{collect();editing.stroj='';renderKeepScroll();};
   document.querySelectorAll('.machchk').forEach(c=>c.onchange=()=>{ const h=document.getElementById('e-stroj'); if(h) h.value=[...document.querySelectorAll('.machchk:checked')].map(x=>x.value).join(', '); });
-  // „Nová skladová položka“ a „SERVIS“ se vylučují: zaškrtnutí jednoho odškrtne druhé
+  // SERVIS se vylučuje s „TXT“ i s „Novou skladovou položkou“: zaškrtnutí jednoho odškrtne druhé
   const ns=document.getElementById('e-newstock'), sv=document.getElementById('e-servis');
   if(ns)ns.onchange=()=>{ if(ns.checked&&sv) sv.checked=false; collect(); renderKeepScroll(); };
-  if(sv)sv.onchange=()=>{ if(sv.checked&&ns) ns.checked=false; collect(); renderKeepScroll(); };
+  if(sv)sv.onchange=()=>{ if(sv.checked&&ns) ns.checked=false; const t=document.getElementById('e-txt'); if(sv.checked&&t) t.checked=false; collect(); renderKeepScroll(); };
   const lp=document.getElementById('lg-pass');if(lp)lp.onkeydown=e=>{if(e.key==='Enter')act('login');};
   if(qrOpen) startQr();
   syncTopScroll();
