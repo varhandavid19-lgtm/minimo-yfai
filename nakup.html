@@ -1836,7 +1836,7 @@ function modalView(){
       ${r.bo?'':wrapL('usek','Linka',`<select id="e-usek"><option value="">— vyber linku —</option>${cfg.sections.map(x=>`<option ${r.usek===x.name?'selected':''}>${esc(x.name)}</option>`).join('')}${(r.usek&&!cfg.sections.some(x=>x.name===r.usek))?`<option selected>${esc(r.usek)}</option>`:''}</select>`,'',fld('usek').req)}
       ${r.bo?'':wrap('stroj',machineSelect(r))}
       ${(!r.bo&&!isNew)?boField(r):''}
-      ${wrapL('datum','Předpokládané datum dodání',`<input id="e-datum" type="date" value="${esc(r.datum)}" ${datumLock?'disabled title="Po vložení PO může termín dodání měnit jen skladník nebo administrátor."':''}>${datumLock?'<span class="muted" style="font-size:11px">Po vložení PO mění jen skladník nebo administrátor.</span>':''}`)}
+      ${wrapL('datum','Předpokládané datum dodání',`<input id="e-datum" type="date" value="${esc(r.datum)}" ${datumLock?'disabled title="Po vložení PO může termín dodání měnit jen skladník nebo administrátor."':''}>${datumLock?'<span class="muted" style="font-size:11px">Po vložení PO mění jen skladník nebo administrátor.</span>':''}`,'',!!r.servis)}
       ${r.bo||r.servis?'':`<div class="stockbox"><input type="checkbox" id="e-newstock" ${stockOn?'checked':''}><label for="e-newstock">Založit jako novou skladovou položku?</label></div>`}
       ${stockOn?`${wrap('min',`<input id="e-min" type="number" min="0" step="1" value="${esc(r.min)}">`,'span2')}
       ${wrap('max',`<input id="e-max" type="number" min="0" step="1" value="${esc(r.max)}">`,'span2')}`:''}
@@ -2397,6 +2397,8 @@ function validate(){
   });
   if(empty(editing.duvod))errs.duvod='Povinné pole';
   if(editing.servis && !editing.bo && !(Number(editing.cena)>0)) errs.cena='Povinné pole';   // u servisu je cena povinná
+  // u servisu je povinný i termín (kromě případu, kdy ho uživatel po vložení PO nesmí měnit)
+  if(editing.servis && !editing.bo && !editing.datum && (P().edit || !((editing.files||[]).some(x=>x.cat==='po') || (!editing._id && pendingFiles.some(p=>p.cat==='po'))))) errs.datum='Povinné pole';
   if((editing.bo||editing.servis) && !String(editing.dodavatel||'').trim()) errs.dodavatel='Povinné pole';   // u BO a servisu je dodavatel povinný
   if(editing.url&&!/^https?:\/\//i.test(editing.url))errs.url='Odkaz musí začínat http:// nebo https://';
   if(editing.min&&editing.max&&Number(editing.min)>Number(editing.max))errs.max='MAX musí být ≥ MIN';
