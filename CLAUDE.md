@@ -924,3 +924,4 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - Měsíční náklady i schválené přehledy v Analytice nepočítají samotné BO, jen jednotlivá čerpání.
 - Stroj / pod-úsek v okně požadavku jde zaškrtnout víc najednou; ukládá se jako text oddělený čárkou (`machList`).
 - Okno požadavku: zaškrtávátko SERVIS (`servis`), vylučuje se s „novou skladovou položkou“. Zvláštní chování servisu se teprve doplní.
+- Požadavek se zaškrtnutým SERVIS dostane při založení číslo SP-rok-10000, 10001… (`nextSpNumber`); číslo se později nemění.
