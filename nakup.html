@@ -397,6 +397,8 @@
   .txtchk{flex:none;display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:#41506b;
     white-space:nowrap;cursor:pointer;background:#f4f6f9;border:1px solid var(--line);border-radius:var(--radius);padding:0 10px;height:38px}
   .txtchk input{width:auto;margin:0}
+  .chkcol{flex:none;display:flex;flex-direction:column;gap:6px;align-self:flex-start}
+  .inline:has(>.chkcol){align-items:flex-start}
   .switch{display:flex;align-items:center;justify-content:center}
   .secbox{border:1px solid var(--line);border-radius:var(--radius);padding:10px 11px;margin-bottom:9px;background:#fafbfd}
   .sechead{display:flex;align-items:center;gap:8px;margin-bottom:7px;font-size:12px}
@@ -1809,7 +1811,7 @@ function modalView(){
         <div class="inline">
           <input id="e-sklad" value="${esc(r.sklad)}" placeholder="SKL-… (nebo TXT)" ${isTxt?'disabled':''}>
           <button type="button" class="iconbtn" data-a="qr-open" title="Naskenovat QR / čárový kód">📷</button>
-          <label class="txtchk" title="Položka nemá skladové číslo"><input type="checkbox" id="e-txt" ${isTxt?'checked':''}>TXT</label>
+          <div class="chkcol"><label class="txtchk" title="Položka nemá skladové číslo"><input type="checkbox" id="e-txt" ${isTxt?'checked':''}>TXT</label><label class="txtchk"><input type="checkbox" id="e-servis" ${r.servis?'checked':''}>SERVIS</label></div>
         </div>${errs.sklad?`<span class="err">${esc(errs.sklad)}</span>`:''}</div>`}
       ${statusLocked
         ? `<div class="f span2"><label>Stav schvalování</label><div class="ro">${esc(isNew?'nový':statusLabel(r.status||'nový'))}</div><div id="auto-hint" class="autohint grey">${isNew?'Nový požadavek se vždy založí ve stavu „nový". Stav pak mění ručně jen sklad nebo admin.':'Stav mění ručně jen sklad nebo admin — doplnění ceny stav automaticky nezmění.'}</div></div>`
@@ -1832,7 +1834,6 @@ function modalView(){
       ${(!r.bo&&!isNew)?boField(r):''}
       ${wrapL('datum','Předpokládané datum dodání',`<input id="e-datum" type="date" value="${esc(r.datum)}" ${datumLock?'disabled title="Po vložení PO může termín dodání měnit jen skladník nebo administrátor."':''}>${datumLock?'<span class="muted" style="font-size:11px">Po vložení PO mění jen skladník nebo administrátor.</span>':''}`)}
       ${r.bo?'':`<div class="stockbox"><input type="checkbox" id="e-newstock" ${stockOn?'checked':''}><label for="e-newstock">Založit jako novou skladovou položku?</label></div>`}
-      ${r.bo?'':`<div class="stockbox"><input type="checkbox" id="e-servis" ${r.servis?'checked':''}><label for="e-servis">SERVIS</label></div>`}
       ${stockOn?`${wrap('min',`<input id="e-min" type="number" min="0" step="1" value="${esc(r.min)}">`,'span2')}
       ${wrap('max',`<input id="e-max" type="number" min="0" step="1" value="${esc(r.max)}">`,'span2')}`:''}
       ${wrap('url',`<input id="e-url" value="${esc(r.url)}" placeholder="https://…">`,'span2')}
