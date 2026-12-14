@@ -398,6 +398,8 @@
     white-space:nowrap;cursor:pointer;background:#f4f6f9;border:1px solid var(--line);border-radius:var(--radius);padding:0 10px;height:38px}
   .txtchk input{width:auto;margin:0}
   .chkcol{flex:none;display:flex;flex-direction:column;gap:6px;align-self:flex-start}
+  .chkcol .txtchk{justify-content:flex-start}   /* čtverečky přesně pod sebou */
+  .chkcol .txtchk input{flex:none;width:13px;min-width:0;padding:0}
   .inline:has(>.chkcol){align-items:flex-start}
   .switch{display:flex;align-items:center;justify-content:center}
   .secbox{border:1px solid var(--line);border-radius:var(--radius);padding:10px 11px;margin-bottom:9px;background:#fafbfd}
