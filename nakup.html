@@ -1337,7 +1337,7 @@ function listView(){
       <select id="f-ucet"><option value="">Všechny účty</option>${cfg.accounts.map(a=>`<option value="${esc(a.code)}" ${filters.ucet===a.code?'selected':''}>${esc(accLabel(a.code))}</option>`).join('')}</select>
       <select id="f-usek"><option value="">Všechny linky</option>${cfg.sections.map(s=>`<option ${filters.usek===s.name?'selected':''}>${s.name}</option>`).join('')}</select>
       <select id="f-typ" title="Doplnění skladu (import) nebo běžné nákupní požadavky"><option value="">Doplnění, požadavky, servisy</option><option value="Doplnění skladu" ${filters.typ==='Doplnění skladu'?'selected':''}>Jen doplnění skladu</option><option value="Nový požadavek" ${filters.typ==='Nový požadavek'?'selected':''}>Jen nákupní požadavky</option><option value="servis" ${filters.typ==='servis'?'selected':''}>Jen servisy</option></select>
-      ${anyFilter?`<button class="btn-ghost" data-a="clear-filters">Zrušit filtry</button>`:''}
+      <button class="btn-ghost" data-a="clear-filters">Zrušit filtry</button>
     </div>
     <div class="tbltop" id="tbltop"><div id="tbltop-inner"></div></div>
     <div class="tblwrap" id="tblwrap"><table>
