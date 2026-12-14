@@ -3889,7 +3889,6 @@ async function act(a,v,el,ev){
       try{
         const hist=(cur.hist||[]).concat(`${today()} · ${me.name} · nabídka ${fillOffer} (${src==='zadáno ručně'?src:'vyčteno '+src}, tlačítko Načti číslo)`);
         const patch={offerNo:fillOffer,recv2:true,hist};
-        if(f.cat==='dodaci'&&boOf(cur)&&cur.status==='doručeno'&&!files.some(g=>g.cat==='dodaci')){ patch.status='odesláno'; hist.push(`${today()} · ${me.name} · stav → PO odesláno (smazaný dodací list, částka zpět do rezervace)`); }
         await updateDoc(doc(db,'requests',editing._id),patch); Object.assign(editing,patch);
         toast(`Nabídka ${fillOffer} doplněna ${src}.`,'ok');
       }catch(e){ toast('Uložení selhalo: '+e.message,'err'); }
