@@ -781,7 +781,7 @@ if(window.registerI18N) window.registerI18N({
   /* filtry */
   'Vše':'All','Tento měsíc':'This month','Všechny linky':'All lines','Všechny priority':'All priorities',
   'Všechny účty':'All accounts','nevyřízené':'open','Jen doplnění skladu':'Stock replenishment only','Jen servisy':'Services only',
-  'Jen nákupní požadavky':'Purchase requests only','Doplnění i požadavky':'Replenishment and requests',
+  'Jen nákupní požadavky':'Purchase requests only','Doplnění, požadavky, servisy':'Replenishment and requests',
   'Doplnění skladu':'Stock replenishment','Ukazatele za období:':'Indicators for the period:',
   'Tento rok':'This year','z':'of','požadavků':'requests','záznamů':'records','celá historie':'full history',
   'Filtr stavu:':'Status filter:','Otevřené požadavky':'Open requests','Uzavřené požadavky':'Closed requests','BO k čerpání':'BOs for drawing','Uzavřené BO':'Closed BOs','Od':'From',
@@ -1197,7 +1197,7 @@ function visibleRows(){
   if(filters.priorita) r=r.filter(x=>x.priorita===filters.priorita);
   if(filters.ucet) r=r.filter(x=>x.ucet===filters.ucet);
   if(filters.usek) r=r.filter(x=>x.usek===filters.usek);
-  if(filters.typ) r=r.filter(x=>filters.typ==='servis'?!!x.servis:(x.typ||'Nový požadavek')===filters.typ);
+  if(filters.typ) r=r.filter(x=>filters.typ==='servis'?!!x.servis:(x.typ||'Nový požadavek')===filters.typ&&!(filters.typ==='Nový požadavek'&&x.servis));
   if(filters.od) r=r.filter(x=>(x.created||'')>=filters.od);
   if(filters.do) r=r.filter(x=>(x.created||'')<=filters.do);
   const has=(v,q)=>String(v||'').toLowerCase().includes(q.toLowerCase());
@@ -1335,7 +1335,7 @@ function listView(){
       <select id="f-priorita"><option value="">Všechny priority</option>${PRIORITIES.map(p=>`<option ${filters.priorita===p.k?'selected':''}>${p.k}</option>`).join('')}</select>
       <select id="f-ucet"><option value="">Všechny účty</option>${cfg.accounts.map(a=>`<option value="${esc(a.code)}" ${filters.ucet===a.code?'selected':''}>${esc(accLabel(a.code))}</option>`).join('')}</select>
       <select id="f-usek"><option value="">Všechny linky</option>${cfg.sections.map(s=>`<option ${filters.usek===s.name?'selected':''}>${s.name}</option>`).join('')}</select>
-      <select id="f-typ" title="Doplnění skladu (import) nebo běžné nákupní požadavky"><option value="">Doplnění i požadavky</option><option value="Doplnění skladu" ${filters.typ==='Doplnění skladu'?'selected':''}>Jen doplnění skladu</option><option value="Nový požadavek" ${filters.typ==='Nový požadavek'?'selected':''}>Jen nákupní požadavky</option><option value="servis" ${filters.typ==='servis'?'selected':''}>Jen servisy</option></select>
+      <select id="f-typ" title="Doplnění skladu (import) nebo běžné nákupní požadavky"><option value="">Doplnění, požadavky, servisy</option><option value="Doplnění skladu" ${filters.typ==='Doplnění skladu'?'selected':''}>Jen doplnění skladu</option><option value="Nový požadavek" ${filters.typ==='Nový požadavek'?'selected':''}>Jen nákupní požadavky</option><option value="servis" ${filters.typ==='servis'?'selected':''}>Jen servisy</option></select>
       ${anyFilter?`<button class="btn-ghost" data-a="clear-filters">Zrušit filtry</button>`:''}
     </div>
     <div class="tbltop" id="tbltop"><div id="tbltop-inner"></div></div>
