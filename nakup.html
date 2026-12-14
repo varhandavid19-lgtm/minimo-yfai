@@ -147,6 +147,9 @@
   .btn-manage:hover{background:#eef3fb}
   .btn-manage.on{background:var(--navy-2);color:#fff}
   .btn-manage.drag{background:var(--navy-2);color:#fff;box-shadow:0 0 0 3px rgba(37,90,158,.35)}
+  .machbox{display:flex;flex-wrap:wrap;gap:2px 12px;max-height:132px;overflow:auto;padding:6px 9px;border:1px solid var(--line);border-radius:var(--radius);background:#fff}
+  .f .machbox label{display:flex;align-items:center;gap:5px;margin:0;font-size:13px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--text);cursor:pointer;white-space:nowrap}
+  .machbox input{width:auto;margin:0}
   .bonew{display:inline-block;margin-left:8px;min-width:20px;padding:1px 7px;border-radius:10px;background:#c0392b;color:#fff;font-size:12px;font-weight:800;line-height:18px}
   .btn-manage.has-new{border:2px solid #c0392b}
   .colshead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
@@ -1776,11 +1779,14 @@ function canEditRow(isNew, r){
   if(r && r.status==='nový' && !r.approvedBy && (Number(r.cena)||0)===0 && r.author===(me&&me.uid)) return true;
   return false;
 }
+/* Víc strojů najednou: zaškrtávací seznam, do `stroj` se ukládá text „FOAM04, FOAM05“ (skryté pole #e-stroj). */
+const machList=v=>String(v||'').split(',').map(x=>x.trim()).filter(Boolean);
 function machineSelect(r){
   const sec=cfg.sections.find(x=>x.name===r.usek); const ms=sec?sec.machines:[];
   if(!sec) return `<select id="e-stroj" disabled><option value="">nejdřív vyber linku</option></select>`;
   if(!ms.length) return `<select id="e-stroj" disabled><option value="">linka nemá stroje</option></select>`;
-  return `<select id="e-stroj"><option value="">— celá linka (bez stroje) —</option>${ms.map(m=>`<option ${r.stroj===m?'selected':''}>${esc(m)}</option>`).join('')}</select>`;
+  const sel=machList(r.stroj), all=ms.concat(sel.filter(m=>!ms.includes(m)));
+  return `<input type="hidden" id="e-stroj" value="${esc(sel.join(', '))}"><div class="machbox">${all.map(m=>`<label><input type="checkbox" class="machchk" value="${esc(m)}" ${sel.includes(m)?'checked':''}>${esc(m)}</label>`).join('')}</div><div class="muted" style="font-size:11px;margin-top:3px">Nic nezaškrtnuto = celá linka.</div>`;
 }
 function modalView(){
   const r=editing, isNew=!r._id, ed=canEditRow(isNew, r);
@@ -3549,6 +3555,7 @@ function bind(){
   // políčka panelu Správa požadavků — drží se ve stavu, aby přežila překreslení (živá data z Firestore)
   document.querySelectorAll('[data-mg]').forEach(el=>{const h=()=>{mgr[el.dataset.mg]=el.value;};el.oninput=h;el.onchange=h;});
   const us=document.getElementById('e-usek');if(us)us.onchange=()=>{collect();editing.stroj='';renderKeepScroll();};
+  document.querySelectorAll('.machchk').forEach(c=>c.onchange=()=>{ const h=document.getElementById('e-stroj'); if(h) h.value=[...document.querySelectorAll('.machchk:checked')].map(x=>x.value).join(', '); });
   const ns=document.getElementById('e-newstock');if(ns)ns.onchange=()=>{collect();renderKeepScroll();};
   const lp=document.getElementById('lg-pass');if(lp)lp.onkeydown=e=>{if(e.key==='Enter')act('login');};
   if(qrOpen) startQr();

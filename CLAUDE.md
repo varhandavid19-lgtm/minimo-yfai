@@ -922,3 +922,4 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - Tlačítko Správa BO má červené upozornění s počtem automaticky založených BO, které jsou ještě ve stavu „nový“ (`boBtn`).
 - Analytika: panel „Měsíčně schváleno podle účtů“ (`anaApprovedView`) – podle data schválení, bez zamítnutých a BO.
 - Měsíční náklady i schválené přehledy v Analytice nepočítají samotné BO, jen jednotlivá čerpání.
+- Stroj / pod-úsek v okně požadavku jde zaškrtnout víc najednou; ukládá se jako text oddělený čárkou (`machList`).
