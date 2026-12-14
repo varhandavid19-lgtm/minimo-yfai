@@ -1110,6 +1110,7 @@ function renderInner(){
   saveView();   // zapamatuj si tvoje filtry jen v tomto prohlížeči
   // zapamatuj pozici scrollu, ať po otevření/zavření detailu seznam nepřeskočí nahoru
   const _pw=document.getElementById('tblwrap'); const _sTbl=_pw?_pw.scrollTop:null; const _sWin=window.scrollY;
+  const _sTblX=_pw?_pw.scrollLeft:0, _pwTop=_pw?_pw.getBoundingClientRect().top:null, _hadBar=!!document.querySelector('.aprbar');
   const _pi=document.getElementById('imp-tblwrap'); const _sImp=_pi?_pi.scrollTop:null;
   const _pr=document.getElementById('ireq-tblwrap'); const _sIrq=_pr?_pr.scrollTop:null;
   app.innerHTML = shell()+dlgView()+(qrOpen?qrScanView():'')+`<div id="toast-node">${toastView()}</div>`;
@@ -1118,7 +1119,10 @@ function renderInner(){
   const _nw=document.getElementById('tblwrap'); if(_nw&&_sTbl!=null) _nw.scrollTop=_sTbl;
   const _ni=document.getElementById('imp-tblwrap'); if(_ni&&_sImp!=null) _ni.scrollTop=_sImp;
   const _nr=document.getElementById('ireq-tblwrap'); if(_nr&&_sIrq!=null) _nr.scrollTop=_sIrq;
+  if(_nw&&_sTblX) _nw.scrollLeft=_sTblX;   // zaškrtnutí nesmí odskočit do strany
   if(_sWin) window.scrollTo(0,_sWin);
+  // lišta „Schválit vybrané“ se objevila / zmizela nad tabulkou → posuň stránku, ať řádky zůstanou pod myší
+  if(_nw&&_pwTop!=null&&_hadBar!==!!document.querySelector('.aprbar')) window.scrollBy(0,_nw.getBoundingClientRect().top-_pwTop);
   const di=document.getElementById('dlg-input'); if(di){di.focus();di.select();}
 }
 function splash(msg,err){
