@@ -1825,8 +1825,8 @@ function modalView(){
       ${wrap('priorita',`<select id="e-priorita">${PRIORITIES.map(p=>`<option ${r.priorita===p.k?'selected':''}>${p.k}</option>`).join('')}</select>`)}
       ${wrapL('popis',r.servis?'Popis servisu':'Popis položky',`<textarea id="e-popis" rows="2" placeholder="${r.servis?'V čem servis spočívá (např. výměna chladicího kompresoru)':'Stručně co to je (např. lineární vedení 20 mm)'}">${esc(r.popis)}</textarea>`,'span4',false)}
       ${wrapL('duvod','Důvod objednání',`<textarea id="e-duvod" rows="2" placeholder="${r.servis?'Proč volíme externí servis (např. opravu nezvládne vlastní údržba, je nutný autorizovaný technik výrobce)':'Proč to objednáváme (např. výměna po havárii na Slush02)'}">${esc(r.duvod)}</textarea>`,'span4',true)}
-      ${r.bo?'':wrap('mnozstvi',`<div class="inline"><input id="e-mnozstvi" type="number" min="0" step="0.01" value="${esc(r.mnozstvi)}"><select id="e-jednotka" style="max-width:80px">${['ks','m','kg'].map(u=>`<option ${(r.jednotka||'ks')===u?'selected':''}>${u}</option>`).join('')}</select></div>`)}
-      ${wrapL('cena',r.bo?'Výše budgetu':'Cena / ks (pokud ji známe)',`<div class="inline"><input id="e-cena" type="number" min="0" step="0.01" value="${esc(r.cena)}" placeholder="${r.bo?'částka budgetu':'Neznám'}"><select id="e-mena" style="max-width:80px">${['CZK','EUR','USD'].map(m=>`<option ${r.mena===m?'selected':''}>${m}</option>`).join('')}</select></div>`,r.bo?'span2':'')}
+      ${r.bo||r.servis?'':wrap('mnozstvi',`<div class="inline"><input id="e-mnozstvi" type="number" min="0" step="0.01" value="${esc(r.mnozstvi)}"><select id="e-jednotka" style="max-width:80px">${['ks','m','kg'].map(u=>`<option ${(r.jednotka||'ks')===u?'selected':''}>${u}</option>`).join('')}</select></div>`)}
+      ${wrapL('cena',r.bo?'Výše budgetu':r.servis?'Cena':'Cena / ks (pokud ji známe)',`<div class="inline"><input id="e-cena" type="number" min="0" step="0.01" value="${esc(r.cena)}" placeholder="${r.bo?'částka budgetu':r.servis?'cena servisu':'Neznám'}"><select id="e-mena" style="max-width:80px">${['CZK','EUR','USD'].map(m=>`<option ${r.mena===m?'selected':''}>${m}</option>`).join('')}</select></div>`,r.bo?'span2':'',!!r.servis)}
       ${r.bo?'':`<div class="f"><label>Cena celkem</label><div class="calc" id="c-total">${num(total(r))} ${esc(r.mena)}</div></div>`}
       ${r.mena!=='EUR'?`<div class="f"><label>Přepočet na EUR</label><div class="calc" id="c-eur">${num(totalEur(r))} €</div></div>`:''}
       ${wrapL('dodavatel','Dodavatel',`<input id="e-dodavatel" list="dodav-list" value="${esc(r.dodavatel)}" placeholder="${r.bo?'u koho objednáváme':'nepovinné — u koho objednáváme'}"><datalist id="dodav-list">${dodavatele.map(m=>`<option value="${esc(m)}"></option>`).join('')}</datalist>`,'',!!r.bo)}
@@ -1851,8 +1851,8 @@ function modalView(){
       <div class="f"><label>Priorita</label><div class="ro">${badge(r.priorita,PRIORITIES)}</div></div>
       ${roL(r.servis?'Popis servisu':'Popis položky',r.popis,'span4')}
       ${roL('Důvod objednání',r.duvod,'span4')}
-      ${ro('mnozstvi',(r.mnozstvi!==''&&r.mnozstvi!=null)?(r.mnozstvi+' '+(r.jednotka||'ks')):'')}
-      <div class="f"><label>Cena / ks</label><div class="ro">${(Number(r.cena)||0)?num(r.cena)+' '+esc(r.mena):'<span class="muted">bez ceny</span>'}</div></div>
+      ${r.servis?'':ro('mnozstvi',(r.mnozstvi!==''&&r.mnozstvi!=null)?(r.mnozstvi+' '+(r.jednotka||'ks')):'')}
+      <div class="f"><label>${r.servis?'Cena':'Cena / ks'}</label><div class="ro">${(Number(r.cena)||0)?num(r.cena)+' '+esc(r.mena):'<span class="muted">bez ceny</span>'}</div></div>
       <div class="f"><label>Cena celkem</label><div class="calc">${(Number(r.cena)||0)?num(total(r))+' '+esc(r.mena):'—'}</div></div>
       <div class="f"><label>Cena v EUR</label><div class="calc">${(Number(r.cena)||0)?num(totalEur(r))+' €':'—'}</div></div>
       ${roL('Dodavatel',r.dodavatel)}
@@ -2360,6 +2360,7 @@ function collect(){
   const sv=document.getElementById('e-servis'); if(sv) editing.servis=sv.checked;
   if(editing.servis) editing.sklad='';   // servis nemá skladové číslo (ani TXT)
   if(editing.servis) editing.newStock=false;   // u servisu se skladová položka nezakládá
+  if(editing.servis){ editing.mnozstvi=1; editing.jednotka='ks'; }   // servis nemá množství – cena je celková
   // editace sekce Příjem/sklad (jen pokud jsou její pole na stránce)
   // — čte se jen pole, které na stránce opravdu je (staré a nové rozložení mají jiná pole)
   if(document.getElementById('e-reqno')){
@@ -2390,11 +2391,12 @@ function validate(){
   cfg.fields.forEach(f=>{
     if(!f.req || f.id==='status' || f.id==='popis') return;
     if(editing.bo && ['sklad','vyrobce','usek','stroj'].includes(f.id)) return;   // BO tato pole nemá
-    if(editing.servis && ['sklad','vyrobce'].includes(f.id)) return;   // servis tato pole nemá
+    if(editing.servis && ['sklad','vyrobce','mnozstvi'].includes(f.id)) return;   // servis tato pole nemá
     if((f.id==='min'||f.id==='max') && !editing.newStock) return;   // MIN/MAX se vyžadují jen při zakládání skladové položky
     if(empty(editing[f.id])) errs[f.id]='Povinné pole';
   });
   if(empty(editing.duvod))errs.duvod='Povinné pole';
+  if(editing.servis && !editing.bo && !(Number(editing.cena)>0)) errs.cena='Povinné pole';   // u servisu je cena povinná
   if(editing.bo && !String(editing.dodavatel||'').trim()) errs.dodavatel='Povinné pole';   // u BO je dodavatel povinný
   if(editing.url&&!/^https?:\/\//i.test(editing.url))errs.url='Odkaz musí začínat http:// nebo https://';
   if(editing.min&&editing.max&&Number(editing.min)>Number(editing.max))errs.max='MAX musí být ≥ MIN';
