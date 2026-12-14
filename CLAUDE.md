@@ -921,3 +921,4 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - Správa BO má jen filtry Vše, nový, PO ve schvalování, „PO odesláno - BO k čerpání“ a Uzavřené BO (`boChips`).
 - Tlačítko Správa BO má červené upozornění s počtem automaticky založených BO, které jsou ještě ve stavu „nový“ (`boBtn`).
 - Analytika: panel „Měsíčně schváleno podle účtů“ (`anaApprovedView`) – podle data schválení, bez zamítnutých a BO.
+- Měsíční náklady i schválené přehledy v Analytice nepočítají samotné BO, jen jednotlivá čerpání.

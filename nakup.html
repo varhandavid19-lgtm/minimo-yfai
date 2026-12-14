@@ -2096,7 +2096,7 @@ function anaDeliveredOn(r){
 function anaCosts(){
   const m=new Map(), tot=Array(12).fill(0); let nReq=0, noDate=0, nRecv=0;
   for(const r of rows){
-    if(r.status==='zamítnuto') continue;
+    if(r.bo||r.status==='zamítnuto') continue;   // samotná BO je budget; počítají se jen jednotlivá čerpání
     if(ana.scope==='received' && r.status!=='doručeno') continue;
     let d=String(r[ana.basis]||'').slice(0,10), byRecv=false;
     if(ana.basis==='datum' && ana.recv && r.status==='doručeno'){   // doručené patří do měsíce, kdy se doručily
