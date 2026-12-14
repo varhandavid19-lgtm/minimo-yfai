@@ -1795,6 +1795,8 @@ function machineSelect(r){
   const sel=machList(r.stroj), all=ms.concat(sel.filter(m=>!ms.includes(m)));
   return `<input type="hidden" id="e-stroj" value="${esc(sel.join(', '))}"><div class="machbox">${all.map(m=>`<label><input type="checkbox" class="machchk" value="${esc(m)}" ${sel.includes(m)?'checked':''}>${esc(m)}</label>`).join('')}</div><div class="muted" style="font-size:11px;margin-top:3px">Nic nezaškrtnuto = celá linka.</div>`;
 }
+// u servisu je zodpovědná osoba předvyplněná e-mailem zadavatele (dá se přepsat)
+const respEmail = r => r.notifyEmail || (r.servis ? (r._id ? r.authorEmail : me.email) || '' : '');
 function modalView(){
   const r=editing, isNew=!r._id, ed=canEditRow(isNew, r);
   // po vložení PO mění termín dodání jen skladník a výše (P().edit)
@@ -1842,7 +1844,7 @@ function modalView(){
       ${stockOn?`${wrap('min',`<input id="e-min" type="number" min="0" step="1" value="${esc(r.min)}">`,'span2')}
       ${wrap('max',`<input id="e-max" type="number" min="0" step="1" value="${esc(r.max)}">`,'span2')}`:''}
       ${wrap('url',`<input id="e-url" value="${esc(r.url)}" placeholder="https://…">`,'span2')}
-      ${wrapL('notifyEmail','Komu poslat e-mail o naskladnění',`<input id="e-notify" type="text" value="${esc(r.notifyEmail)}" placeholder="např. mistr@firma.cz, nakup@firma.cz">`,'span2')}
+      ${wrapL('notifyEmail',r.servis?'Zodpovědná osoba':'Komu poslat e-mail o naskladnění',`<input id="e-notify" type="text" value="${esc(respEmail(r))}" placeholder="např. mistr@firma.cz, nakup@firma.cz">`,'span2')}
       ${wrap('poznamka',`<textarea id="e-poznamka" rows="2" placeholder="Komentář pro nákup / schvalovatele">${esc(r.poznamka)}</textarea>`,'span4')}`
   : `
       <div class="f"><label>Stav schvalování</label><div class="ro">${badge(r.status,STATUSES)}</div></div>
@@ -1865,7 +1867,7 @@ function modalView(){
       ${(r.newStock||(Number(r.min)||0)>0||(Number(r.max)||0)>0)?`<div class="f"><label>MIN / MAX skladem</label><div class="ro">${(r.min||0)} / ${(r.max||0)}</div></div>`:''}
       ${r.servis?'<div class="f"><label>Servis</label><div class="ro">✔ SERVIS</div></div>':''}
       <div class="f span2"><label>URL odkaz</label><div class="ro">${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a>`:'<span class="muted">—</span>'}</div></div>
-      ${roL('Komu poslat e-mail o naskladnění',r.notifyEmail,'span2')}
+      ${roL(r.servis?'Zodpovědná osoba':'Komu poslat e-mail o naskladnění',respEmail(r),'span2')}
       ${ro('poznamka',r.poznamka,'span4')}
       <div class="f span2"><label>Zadal</label><div class="ro">${esc(r.authorName||'—')} · ${esc(dateCz(r.created))}</div></div>
       <div class="f span2"><label>Schválil</label><div class="ro">${r.approvedBy?esc(r.approvedBy)+' · '+esc(dateCz(r.approvedAt)):'<span class="muted">zatím neschváleno</span>'}</div></div>`;
@@ -3581,7 +3583,7 @@ function bind(){
   // SERVIS se vylučuje s „TXT“ i s „Novou skladovou položkou“: zaškrtnutí jednoho odškrtne druhé
   const ns=document.getElementById('e-newstock'), sv=document.getElementById('e-servis');
   if(ns)ns.onchange=()=>{ if(ns.checked&&sv) sv.checked=false; collect(); renderKeepScroll(); };
-  if(sv)sv.onchange=()=>{ if(sv.checked&&ns) ns.checked=false; const t=document.getElementById('e-txt'); if(sv.checked&&t) t.checked=false; collect(); renderKeepScroll(); };
+  if(sv)sv.onchange=()=>{ if(sv.checked&&ns) ns.checked=false; const t=document.getElementById('e-txt'); if(sv.checked&&t) t.checked=false; const n=document.getElementById('e-notify'); if(!sv.checked&&n&&n.value===(editing._id?editing.authorEmail:me.email)) n.value=''; collect(); renderKeepScroll(); };
   const lp=document.getElementById('lg-pass');if(lp)lp.onkeydown=e=>{if(e.key==='Enter')act('login');};
   if(qrOpen) startQr();
   syncTopScroll();
