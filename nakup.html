@@ -1075,7 +1075,7 @@ function render(){ renderInner(); syncDodFrame(); takePendingSup(); }
 /* „➕ Založit požadavek" z Dodavatelů (Robert, 12/2026): nový požadavek s předvyplněným dodavatelem.
    Údaje se doberou z dosavadních požadavků se stejným číslem dodavatele (nejnovější mají přednost). */
 const blankRequest = ()=>({status:'nový',typ:'Nový požadavek',poradove:'',sklad:'',popis:'',duvod:'',priorita:'běžná',mnozstvi:1,jednotka:'ks',cena:'',mena:'CZK',
-  dodavatel:'',vyrobce:'',ucet:'',costcenter:'',usek:'',stroj:'',datum:'',min:0,max:0,newStock:false,url:'',notifyEmail:'',poznamka:''});
+  dodavatel:'',vyrobce:'',ucet:'',costcenter:'',usek:'',stroj:'',datum:'',min:0,max:0,newStock:false,servis:false,url:'',notifyEmail:'',poznamka:''});
 function supplierRequest(s){
   const dg=v=>String(v||'').replace(/\D/g,''), codes=(s.codes||[]).map(String).filter(dg);
   const ts=r=>(r.createdTs&&r.createdTs.seconds)||0;
@@ -1832,6 +1832,7 @@ function modalView(){
       ${(!r.bo&&!isNew)?boField(r):''}
       ${wrapL('datum','Předpokládané datum dodání',`<input id="e-datum" type="date" value="${esc(r.datum)}" ${datumLock?'disabled title="Po vložení PO může termín dodání měnit jen skladník nebo administrátor."':''}>${datumLock?'<span class="muted" style="font-size:11px">Po vložení PO mění jen skladník nebo administrátor.</span>':''}`)}
       ${r.bo?'':`<div class="stockbox"><input type="checkbox" id="e-newstock" ${stockOn?'checked':''}><label for="e-newstock">Založit jako novou skladovou položku?</label></div>`}
+      ${r.bo?'':`<div class="stockbox"><input type="checkbox" id="e-servis" ${r.servis?'checked':''}><label for="e-servis">SERVIS</label></div>`}
       ${stockOn?`${wrap('min',`<input id="e-min" type="number" min="0" step="1" value="${esc(r.min)}">`,'span2')}
       ${wrap('max',`<input id="e-max" type="number" min="0" step="1" value="${esc(r.max)}">`,'span2')}`:''}
       ${wrap('url',`<input id="e-url" value="${esc(r.url)}" placeholder="https://…">`,'span2')}
@@ -1856,6 +1857,7 @@ function modalView(){
       <div class="f"><label>Linka / stroj</label><div class="ro">${r.usek?esc(r.usek)+(r.stroj?' · '+esc(r.stroj):''):'<span class="muted">—</span>'}</div></div>
       ${roL('Předpokládané datum dodání',dateCz(r.datum))}
       ${(r.newStock||(Number(r.min)||0)>0||(Number(r.max)||0)>0)?`<div class="f"><label>MIN / MAX skladem</label><div class="ro">${(r.min||0)} / ${(r.max||0)}</div></div>`:''}
+      ${r.servis?'<div class="f"><label>Servis</label><div class="ro">✔ SERVIS</div></div>':''}
       <div class="f span2"><label>URL odkaz</label><div class="ro">${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a>`:'<span class="muted">—</span>'}</div></div>
       ${roL('Komu poslat e-mail o naskladnění',r.notifyEmail,'span2')}
       ${ro('poznamka',r.poznamka,'span4')}
@@ -2350,6 +2352,7 @@ function collect(){
     min:gnum('e-min'),max:gnum('e-max'),url:g('e-url'),notifyEmail:g('e-notify'),poznamka:g('e-poznamka')};
   Object.keys(set).forEach(k=>{if(set[k]!==undefined)editing[k]=set[k];});
   const ns=document.getElementById('e-newstock'); if(ns) editing.newStock=ns.checked;
+  const sv=document.getElementById('e-servis'); if(sv) editing.servis=sv.checked;
   // editace sekce Příjem/sklad (jen pokud jsou její pole na stránce)
   // — čte se jen pole, které na stránce opravdu je (staré a nové rozložení mají jiná pole)
   if(document.getElementById('e-reqno')){
@@ -3556,7 +3559,10 @@ function bind(){
   document.querySelectorAll('[data-mg]').forEach(el=>{const h=()=>{mgr[el.dataset.mg]=el.value;};el.oninput=h;el.onchange=h;});
   const us=document.getElementById('e-usek');if(us)us.onchange=()=>{collect();editing.stroj='';renderKeepScroll();};
   document.querySelectorAll('.machchk').forEach(c=>c.onchange=()=>{ const h=document.getElementById('e-stroj'); if(h) h.value=[...document.querySelectorAll('.machchk:checked')].map(x=>x.value).join(', '); });
-  const ns=document.getElementById('e-newstock');if(ns)ns.onchange=()=>{collect();renderKeepScroll();};
+  // „Nová skladová položka“ a „SERVIS“ se vylučují: zaškrtnutí jednoho odškrtne druhé
+  const ns=document.getElementById('e-newstock'), sv=document.getElementById('e-servis');
+  if(ns)ns.onchange=()=>{ if(ns.checked&&sv) sv.checked=false; collect(); renderKeepScroll(); };
+  if(sv)sv.onchange=()=>{ if(sv.checked&&ns) ns.checked=false; collect(); renderKeepScroll(); };
   const lp=document.getElementById('lg-pass');if(lp)lp.onkeydown=e=>{if(e.key==='Enter')act('login');};
   if(qrOpen) startQr();
   syncTopScroll();
