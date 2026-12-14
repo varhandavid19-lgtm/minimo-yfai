@@ -3498,6 +3498,8 @@ async function updateRequest(){
   else hist.push(`${today()} · ${me.name} · upravil požadavek`);
   // Automatická změna stavu po doplnění ceny je PROZATÍM VYPNUTÁ (na přání Davida) —
   // stav mění ručně jen skladník/admin ve výběru „Stav schvalování".
+  // Uložený požadavek, který má nově SERVIS, dostane číslo z řady SP (starý zůstane zapsaný v historii).
+  if(editing.servis && !editing.bo && !/^SP-/.test(editing.poradove||'')){ const no=nextSpNumber(); hist.push(`${today()} · ${me.name} · přečíslováno ${editing.poradove||'—'} → ${no} (servis)`); editing.poradove=no; }
   const {_id,...data}=editing; data.hist=hist;
   if(touched && editing.status==='odesláno') data.poSentAt=today();   // ruční přepnutí na „PO odesláno" spouští hlídání termínu
   await updateDoc(doc(db,'requests',id),data);
@@ -3803,7 +3805,7 @@ async function act(a,v,el,ev){
           const old=rows.find(r=>r._id===editing._id)||{};
           const becameDelivered = old.status!=='doručeno' && editing.status==='doručeno';
           const saved=JSON.parse(JSON.stringify(editing));
-          await updateRequest();editing=null;footMsg='';toast('Změny uloženy.','ok');
+          const no=editing.poradove; await updateRequest(); const nove=editing.poradove;editing=null;footMsg='';toast(nove!==no?'Změny uloženy, nové číslo '+nove+'.':'Změny uloženy.','ok');
           await boRenew([saved.bo?saved._id:saved.boId].filter(Boolean));
           if(becameDelivered) offerDeliveryMail(saved);
         }
