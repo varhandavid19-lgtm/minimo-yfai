@@ -1807,7 +1807,7 @@ function modalView(){
   // našeptávač: potvrzené názvy dodavatelů (z boxu Dodavatel); dokud žádné nejsou, všechny použité
   const confSup=confirmedSuppliers();
   const dodavatele=confSup.length ? confSup : [...new Set(rows.map(x=>x.dodavatel).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'cs'));
-  const stockOn=!!r.newStock;
+  const stockOn=!!r.newStock && !r.servis;
   const isTxt = r.sklad==='TXT' && !r.servis;   // starší záznam s oběma se ukáže jako SERVIS
   const statusLocked = !P().edit;   // stav mění jen sklad/admin; ostatní (i autor u „nový") vidí jen náhled stavu
   const body = ed ? `
@@ -1837,7 +1837,7 @@ function modalView(){
       ${r.bo?'':wrap('stroj',machineSelect(r))}
       ${(!r.bo&&!isNew)?boField(r):''}
       ${wrapL('datum','Předpokládané datum dodání',`<input id="e-datum" type="date" value="${esc(r.datum)}" ${datumLock?'disabled title="Po vložení PO může termín dodání měnit jen skladník nebo administrátor."':''}>${datumLock?'<span class="muted" style="font-size:11px">Po vložení PO mění jen skladník nebo administrátor.</span>':''}`)}
-      ${r.bo?'':`<div class="stockbox"><input type="checkbox" id="e-newstock" ${stockOn?'checked':''}><label for="e-newstock">Založit jako novou skladovou položku?</label></div>`}
+      ${r.bo||r.servis?'':`<div class="stockbox"><input type="checkbox" id="e-newstock" ${stockOn?'checked':''}><label for="e-newstock">Založit jako novou skladovou položku?</label></div>`}
       ${stockOn?`${wrap('min',`<input id="e-min" type="number" min="0" step="1" value="${esc(r.min)}">`,'span2')}
       ${wrap('max',`<input id="e-max" type="number" min="0" step="1" value="${esc(r.max)}">`,'span2')}`:''}
       ${wrap('url',`<input id="e-url" value="${esc(r.url)}" placeholder="https://…">`,'span2')}
@@ -2359,6 +2359,7 @@ function collect(){
   const ns=document.getElementById('e-newstock'); if(ns) editing.newStock=ns.checked;
   const sv=document.getElementById('e-servis'); if(sv) editing.servis=sv.checked;
   if(editing.servis && editing.sklad==='TXT') editing.sklad='';   // SERVIS a TXT se vylučují
+  if(editing.servis) editing.newStock=false;   // u servisu se skladová položka nezakládá
   // editace sekce Příjem/sklad (jen pokud jsou její pole na stránce)
   // — čte se jen pole, které na stránce opravdu je (staré a nové rozložení mají jiná pole)
   if(document.getElementById('e-reqno')){

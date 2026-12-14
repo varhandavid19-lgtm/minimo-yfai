@@ -923,5 +923,5 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - Analytika: panel „Měsíčně schváleno podle účtů“ (`anaApprovedView`) – podle data schválení, bez zamítnutých a BO.
 - Měsíční náklady i schválené přehledy v Analytice nepočítají samotné BO, jen jednotlivá čerpání.
 - Stroj / pod-úsek v okně požadavku jde zaškrtnout víc najednou; ukládá se jako text oddělený čárkou (`machList`).
-- Okno požadavku: zaškrtávátko SERVIS (`servis`), vylučuje se s „TXT“ i s „novou skladovou položkou“. Zvláštní chování servisu se teprve doplní.
+- Okno požadavku: zaškrtávátko SERVIS (`servis`), vylučuje se s „TXT“; volbu „novou skladovou položku“ při SERVIS vůbec nenabízí. Zvláštní chování servisu se teprve doplní.
 - Požadavek se zaškrtnutým SERVIS dostane při založení číslo SP-rok-10000, 10001… (`nextSpNumber`); u uloženého požadavku se po zaškrtnutí SERVIS číslo při uložení přečísluje na SP (staré je v historii).
