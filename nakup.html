@@ -1601,7 +1601,7 @@ function boDrawView(bo){
       <div><button class="btn-primary" data-a="bo-add">Přiřadit vybrané</button> <button class="btn-ghost" data-a="bo-picker">Zavřít</button></div></div>`
     :'<button class="btn-ghost" data-a="bo-picker">+ Přidat existující požadavky</button>'):''}
     ${edit&&boOpen(bo)?(ship?`<div class="bopick" style="margin-top:12px"><b>Doprava – odečte se z budgetu ${esc(bo.poradove)}</b>
-      <div class="inline"><input id="bs-val" type="number" min="0" step="0.01" placeholder="částka dopravy" value="${esc(ship.val)}"><select id="bs-mena" style="max-width:90px">${['CZK','USD','EUR'].map(m=>`<option ${ship.mena===m?'selected':''}>${m}</option>`).join('')}</select></div>
+      <div class="inline"><input id="bs-val" type="number" min="0" step="0.01" style="flex:none;width:240px" placeholder="částka dopravy" value="${esc(ship.val)}"><select id="bs-mena" style="max-width:90px">${['CZK','USD','EUR'].map(m=>`<option ${ship.mena===m?'selected':''}>${m}</option>`).join('')}</select></div>
       <div><button class="btn-primary" data-a="bo-ship-ok">Potvrdit</button> <button class="btn-ghost" data-a="bo-ship">Zavřít</button></div></div>`
     :'<div style="margin-top:8px"><button class="btn-ghost btn-grey" data-a="bo-ship">+ Přidat dopravu</button></div>'):''}
   </div>`;
