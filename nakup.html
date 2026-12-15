@@ -2466,7 +2466,7 @@ const normOffer = s => String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const poTextCache=new WeakMap();   // text PO se čte jen jednou (číslo nabídky i dodavatel)
 function poText(file){
   if(!file || !(/\.pdf$/i.test(file.name||'') || file.type==='application/pdf')) return Promise.resolve('');
-  if(!poTextCache.has(file)) poTextCache.set(file, ireqPdfLines(file).then(l=>l.join('\n')).catch(()=>''));
+  if(!poTextCache.has(file)) poTextCache.set(file, ireqPdfLines(file,true).then(l=>l.join('\n')).catch(()=>''));
   return poTextCache.get(file);
 }
 /* Dodavatel z PO (QAD): „Supplier Code 9110481", „Supplier Name …", „Credit Terms 30 NET". */
@@ -2641,7 +2641,7 @@ async function offerNoFromFile(file){
   const pick=txt=>{ rx.lastIndex=0; let m; while((m=rx.exec(txt))){ const q=m[1].replace(/[._]+$/,'');
       if(/\d/.test(q) && q.length>=2 && !/^\d{1,2}\.\d{1,2}\.(\d{2}|\d{4})$/.test(q)) return q; } return ''; };
   if(/\.pdf$/i.test(file.name||'') || file.type==='application/pdf'){
-    try{ const n=pick((await ireqPdfLines(file)).join('\n')); if(n) return n; }catch(e){}
+    try{ const n=pick((await ireqPdfLines(file,true)).join('\n')); if(n) return n; }catch(e){}
   }
   return pick(String(file.name||'').replace(/\.[a-z0-9]+$/i,'').replace(/_/g,' '));
 }
@@ -2901,7 +2901,8 @@ function loadPdfJs(){
   return loadPdfJs._p;
 }
 /* Text z PDF po řádcích — kousky se slepí podle svislé pozice. */
-async function ireqPdfLines(file){
+/* tight=true: kousky textu těsně u sebe se spojí bez mezery (pdf.js odděluje znaky s diakritikou: „Nab í dka“ → „Nabídka“). Pro hledání slov; import položek používá původní řádky. */
+async function ireqPdfLines(file,tight=false){
   const pdfjsLib=await loadPdfJs();
   const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
   const lines=[];
@@ -2916,10 +2917,12 @@ async function ireqPdfLines(file){
       let bucket=null;
       for(const key of byY.keys()){ if(Math.abs(key-y)<=2){ bucket=key; break; } }
       if(bucket===null){ bucket=y; byY.set(bucket,[]); }
-      byY.get(bucket).push({x,str});
+      byY.get(bucket).push({x,str,w:(it.width||0),h:Math.abs((it.transform&&it.transform[0])||it.height||10)});
     });
     [...byY.entries()].sort((a,b)=>b[0]-a[0]).forEach(([,parts])=>{
-      lines.push(parts.sort((a,b)=>a.x-b.x).map(q=>q.str).join(' ').replace(/\s+/g,' ').trim());
+      parts.sort((a,b)=>a.x-b.x);
+      const s=tight?parts.map((q,i)=>{ const p=parts[i-1]; return (p&&(q.x-(p.x+p.w))>0.15*(q.h||10)?' ':'')+q.str; }).join(''):parts.map(q=>q.str).join(' ');
+      lines.push(s.replace(/\s+/g,' ').trim());
     });
   }
   return lines;
