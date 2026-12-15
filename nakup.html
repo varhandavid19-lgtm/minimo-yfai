@@ -53,6 +53,7 @@
   .spacer{margin-left:auto;display:flex;gap:8px}
   .btn-primary{background:var(--navy-2);color:#fff}
   .btn-ghost{background:#fff;border:1px solid var(--line);color:#41506b}
+  .btn-ghost.btn-grey{background:#f1f3f6;color:#6b7688;border-color:#d5dae2}
   .btn-danger{background:#c0392b;color:#fff}
   .btn-ok{background:#1f9254;color:#fff}
 
@@ -1467,6 +1468,9 @@ async function mgrSetFile(cat,f){
    dodací list / předávací protokol (příloha „dodaci"), částku jen rezervuje, s ním ji vyčerpá.
    Vlastní PO takový požadavek nemá, PO má jen BO. */
 let boPick=null;   // otevřený výběr požadavků v kartě Čerpání: {id, sel:Set}
+let boShip=null;   // otevřené zadání dopravy v kartě Čerpání: {id,val,mena}
+/* Doprava u BO: pole `doprava` = [{id,castka,mena,datum,by}]; ve výpočtu se počítá jako vyčerpáno (přepočet kurzem na měnu BO). */
+const boShipVal = (t,mena) => { if(t.mena===mena) return Number(t.castka)||0; const e=t.mena==='EUR'?Number(t.castka)||0:(Number(t.castka)||0)/((cfg?.rates?.[t.mena])||1); return mena==='EUR'?e:e*((cfg?.rates?.[mena])||1); };
 const boOf = r => (r&&!r.bo&&r.boId) ? (rows.find(x=>x._id===r.boId&&x.bo)||null) : null;
 const boDrawn = r => (r.files||[]).some(f=>f.cat==='dodaci');
 const boVal = (r,mena) => { const e=totalEur(r); return mena==='EUR'?e:e*((cfg?.rates?.[mena])||1); };
@@ -1474,8 +1478,9 @@ function boSums(bo){
   const list=rows.filter(r=>!r.bo&&r.boId===bo._id&&r.status!=='zamítnuto').sort((a,b)=>String(a.poradove||'').localeCompare(String(b.poradove||''),'cs',{numeric:true}));
   let drawn=0, res=0;
   list.forEach(r=>{ const v=boVal(r,bo.mena); if(boDrawn(r)) drawn+=v; else res+=v; });
+  const ship=bo.doprava||[]; ship.forEach(t=>{ drawn+=boShipVal(t,bo.mena); });
   const budget=total(bo);
-  return {list,budget,drawn,res,left:budget-drawn-res};
+  return {list,ship,budget,drawn,res,left:budget-drawn-res};
 }
 const boSupKey = t => supNorm(canonSupplier(t))||String(t||'').trim().toLowerCase();
 const boFits = (bo,r) => !String(r.dodavatel||'').trim() || boSupKey(bo.dodavatel)===boSupKey(r.dodavatel);
@@ -1582,17 +1587,23 @@ function boDrawView(bo){
   const pct=v=>s.budget>0?Math.max(0,Math.min(100,v/s.budget*100)):0;
   const m=(l,v,col)=>`<div class="bom"><span>${l}</span><b${col?` style="color:${col}"`:''}>${num(v)} ${esc(c)}</b></div>`;
   const tr=r=>`<tr><td><b>${esc(r.poradove)}</b></td><td style="white-space:normal">${esc(String(r.popis||r.duvod||'').slice(0,80))}</td><td>${esc(statusLabel(r.status))}</td><td>${boDrawn(r)?'<span class="badge b-green">vyčerpáno</span>':'<span class="badge b-blue">rezervováno</span>'}</td><td class="num">${total(r)?num(boVal(r,c))+' '+esc(c):'<span class="muted">bez ceny</span>'}</td>${edit?`<td><button class="rowbtn" data-a="bo-remove" data-v="${r._id}">Odebrat</button></td>`:''}</tr>`;
+  const shipRow=t=>`<tr><td><b>Doprava</b></td><td style="white-space:normal">${esc(t.by||'')} · ${esc(dateCz(t.datum))}${t.mena!==c?` · zadáno ${esc(num(t.castka))} ${esc(t.mena)}`:''}</td><td></td><td><span class="badge b-green">vyčerpáno</span></td><td class="num">${num(boShipVal(t,c))} ${esc(c)}</td>${edit?`<td><button class="rowbtn" data-a="bo-ship-del" data-v="${esc(t.id)}">Odebrat</button></td>`:''}</tr>`;
+  const ship=boShip&&boShip.id===bo._id?boShip:null;
   const pick=boPick&&boPick.id===bo._id?boPick:null;
   const free=pick?rows.filter(r=>boAssignable(r)&&boFits(bo,r)):[];
   return `<div class="boview">
     <div class="bogrid">${m('Budget',s.budget)}${m('Vyčerpáno',s.drawn)}${m('Rezervováno',s.res)}${m('Zbývá',s.left,s.left<0?'#c0392b':'#1f7a46')}</div>
     <div class="bobar"><i style="width:${pct(s.drawn)}%;background:#1b4b8f"></i><i style="width:${pct(s.res)}%;background:#85b7eb"></i></div>
-    ${s.list.length?`<div class="tblwrap"><table><thead><tr><th class="no-sort">Požadavek</th><th class="no-sort">Popis</th><th class="no-sort">Stav</th><th class="no-sort">Čerpání</th><th class="no-sort">Částka</th>${edit?'<th class="no-sort"></th>':''}</tr></thead><tbody>${s.list.map(tr).join('')}</tbody></table></div>`:'<p class="muted">K této BO zatím není přiřazený žádný požadavek.</p>'}
+    ${s.list.length||s.ship.length?`<div class="tblwrap"><table><thead><tr><th class="no-sort">Požadavek</th><th class="no-sort">Popis</th><th class="no-sort">Stav</th><th class="no-sort">Čerpání</th><th class="no-sort">Částka</th>${edit?'<th class="no-sort"></th>':''}</tr></thead><tbody>${s.list.map(tr).join('')}${s.ship.map(shipRow).join('')}</tbody></table></div>`:'<p class="muted">K této BO zatím není přiřazený žádný požadavek ani doprava.</p>'}
     ${edit&&!boOpen(bo)?`<p class="muted">${bo.status==='uzavřeno'?'BO je uzavřená, nové náklady na ni přiřadit nejde.':`Přiřazovat náklady zatím nejde. ${boNeed}.`}</p>`:''}
     ${edit&&boOpen(bo)?(pick?`<div class="bopick"><b>Schválené požadavky od dodavatele ${esc(bo.dodavatel||'—')}</b>
       ${free.length?free.map(r=>`<label><input type="checkbox" data-a="bo-pick" data-v="${r._id}" ${pick.sel.has(r._id)?'checked':''}> <b>${esc(r.poradove)}</b> ${esc(String(r.popis||r.duvod||'').slice(0,70))} — ${total(r)?num(boVal(r,c))+' '+esc(c):'bez ceny'}</label>`).join(''):'<p class="muted">Žádný volný schválený požadavek tohoto dodavatele.</p>'}
       <div><button class="btn-primary" data-a="bo-add">Přiřadit vybrané</button> <button class="btn-ghost" data-a="bo-picker">Zavřít</button></div></div>`
     :'<button class="btn-ghost" data-a="bo-picker">+ Přidat existující požadavky</button>'):''}
+    ${edit&&boOpen(bo)?(ship?`<div class="bopick" style="margin-top:12px"><b>Doprava – odečte se z budgetu ${esc(bo.poradove)}</b>
+      <div class="inline"><input id="bs-val" type="number" min="0" step="0.01" placeholder="částka dopravy" value="${esc(ship.val)}"><select id="bs-mena" style="max-width:90px">${['CZK','USD','EUR'].map(m=>`<option ${ship.mena===m?'selected':''}>${m}</option>`).join('')}</select></div>
+      <div><button class="btn-primary" data-a="bo-ship-ok">Potvrdit</button> <button class="btn-ghost" data-a="bo-ship">Zavřít</button></div></div>`
+    :'<div style="margin-top:8px"><button class="btn-ghost btn-grey" data-a="bo-ship">+ Přidat dopravu</button></div>'):''}
   </div>`;
 }
 /* Pole „Čerpat z BO" v okně běžného požadavku. */
@@ -3579,6 +3590,7 @@ function bind(){
   // políčka panelu Správa požadavků — drží se ve stavu, aby přežila překreslení (živá data z Firestore)
   document.querySelectorAll('[data-mg]').forEach(el=>{const h=()=>{mgr[el.dataset.mg]=el.value;};el.oninput=h;el.onchange=h;});
   const us=document.getElementById('e-usek');if(us)us.onchange=()=>{collect();editing.stroj='';renderKeepScroll();};
+  {const bv=document.getElementById('bs-val'),bm=document.getElementById('bs-mena'); if(bv&&boShip)bv.oninput=()=>{boShip.val=bv.value;}; if(bm&&boShip)bm.onchange=()=>{boShip.mena=bm.value;};}
   document.querySelectorAll('.machchk').forEach(c=>c.onchange=()=>{ const h=document.getElementById('e-stroj'); if(h) h.value=[...document.querySelectorAll('.machchk:checked')].map(x=>x.value).join(', '); });
   // SERVIS se vylučuje s „TXT“ i s „Novou skladovou položkou“: zaškrtnutí jednoho odškrtne druhé
   const ns=document.getElementById('e-newstock'), sv=document.getElementById('e-servis');
@@ -3640,7 +3652,7 @@ function syncTopScroll(){
     window.addEventListener('resize',()=>{ const t=document.getElementById('tbltop-inner'), w=document.getElementById('tblwrap'); const tb=w&&w.querySelector('table'); if(t&&tb) t.style.width=tb.scrollWidth+'px'; }); }
 }
 
-const WRITE_ACTIONS=new Set(['new','bo-close','bo-bulk','bo-add','bo-remove','new-bo','offer-read','save','del','dup','poptat','approve','reject','mgr-apply','mgr-receive','recv-save','sup-save','upload-file','del-file','import-file','import-confirm',
+const WRITE_ACTIONS=new Set(['new','bo-close','bo-bulk','bo-add','bo-ship','bo-ship-ok','bo-ship-del','bo-remove','new-bo','offer-read','save','del','dup','poptat','approve','reject','mgr-apply','mgr-receive','recv-save','sup-save','upload-file','del-file','import-file','import-confirm',
   'ireq-open','ireq-file','ireq-create',
   'add-sec','del-sec','add-mach','del-mach','add-acc','del-acc','acc-name','add-cc','del-cc','cc-name','save-rates','req',
   'user-role','user-name','user-email','user-phone','user-team']);
@@ -3715,6 +3727,19 @@ async function act(a,v,el,ev){
       mgrSetFile(v,f); return; }
     case 'mgr-file-clear': mgrFiles[v]=null; break;
     case 'mgr-clear': mgrFiles={po:null,nabidka:null}; mgr={reqNo:'',rfqNo:'',orderNo:'',dssiItem:'',recvQty:'',recvDate:'',docType:'',docNo:'',comment:'',status:'',offerNo:'',qadOrder:'',dlNo:'',datum:''}; break;
+    case 'bo-ship': boShip=(boShip&&editing&&boShip.id===editing._id)?null:{id:editing&&editing._id,val:'',mena:'CZK'}; renderKeepScroll(); return;
+    case 'bo-ship-ok':{ if(!P().edit||!boShip) return; const bo=rows.find(x=>x._id===boShip.id); if(!bo) return;
+      const vv=document.getElementById('bs-val'), mm=document.getElementById('bs-mena'); if(vv) boShip.val=vv.value; if(mm) boShip.mena=mm.value;
+      const castka=Math.round((Number(String(boShip.val).replace(',','.'))||0)*100)/100;
+      if(!(castka>0)){ toast('Zadej částku dopravy.','err'); return; }
+      const t={id:Date.now().toString(36),castka,mena:boShip.mena,datum:today(),by:me.name}, add=boShipVal(t,bo.mena);
+      if(add>boSums(bo).left+0.005 && !await askYes(boOverText(bo,add),{title:'Doprava',ok:'Odečíst i tak'})) return;
+      try{ await updateDoc(doc(db,'requests',bo._id),{doprava:(bo.doprava||[]).concat(t),hist:(bo.hist||[]).concat(`${today()} · ${me.name} · doprava ${num(castka)} ${t.mena} odečtena z budgetu`)}); boShip=null; toast('Doprava odečtena z budgetu.','ok'); }catch(e){ toast(e.message,'err'); }
+      renderKeepScroll(); return; }
+    case 'bo-ship-del':{ if(!P().edit) return; const bo=rows.find(x=>x._id===(editing&&editing._id)); const t=bo&&(bo.doprava||[]).find(q=>q.id===v); if(!t) return;
+      if(!await askYes(`Odebrat dopravu ${num(t.castka)} ${t.mena} z ${bo.poradove}? Částka se do budgetu vrátí.`,{title:'Doprava',ok:'Odebrat'})) return;
+      try{ await updateDoc(doc(db,'requests',bo._id),{doprava:(bo.doprava||[]).filter(q=>q.id!==v),hist:(bo.hist||[]).concat(`${today()} · ${me.name} · odebrána doprava ${num(t.castka)} ${t.mena}`)}); }catch(e){ toast(e.message,'err'); }
+      renderKeepScroll(); return; }
     case 'bo-picker': boPick=(boPick&&editing&&boPick.id===editing._id)?null:{id:editing&&editing._id,sel:new Set()}; renderKeepScroll(); return;
     case 'bo-pick': if(boPick){ if(el.checked) boPick.sel.add(v); else boPick.sel.delete(v); } return;
     case 'bo-add':{ if(!boPick) return; const bo=rows.find(x=>x._id===boPick.id); const list=rows.filter(x=>boPick.sel.has(x._id)); if(!list.length){ toast('Nejdřív zaškrtni požadavky.','err'); return; } if(await boAssign(list,bo)) boPick=null; renderKeepScroll(); return; }
