@@ -949,7 +949,7 @@ const dateCz = d => d ? String(d).slice(0,10).split('-').reverse().map(x=>String
    (uloží ho Uložit nákup/příjem i Správa požadavků) nebo vyplněné nové pole. Ostatní starší beze změny. */
 const RECV2_FROM = '2026-10-26';
 /* Sloupec Objednávka v tabulce: všechna čísla z části NÁKUP boxu Nákup/příjem (staré i nové rozložení). */
-const ORD_FIELDS = [['offerNo','Nabídka:'],['rfqNo','RFQ:'],['dssiItem','DSSI Item:'],['reqNo','Req.'],['qadOrder','QAD:'],['orderNo','Order:']];
+const ORD_FIELDS = [['offerNo','Nabídka:'],['rfqNo','RFQ:'],['dssiItem','DSSI Item:'],['reqNo','Req.'],['qadOrder','QAD:'],['orderNo','Order:'],['nCode','N-code:'],['fCode','F-code:']];
 const isRecv2 = r => !!r && (String(r.created||'') >= RECV2_FROM || r.status==='nový' || !!r.recv2
   || !!(r.offerNo||r.qadOrder||r.dlNo));
 /* Učení dodavatelů (David, 10/2026): název uložený pracovníkem nákupu v boxu 🏢 Dodavatel je POTVRZENÝ
