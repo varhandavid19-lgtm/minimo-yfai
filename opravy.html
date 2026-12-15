@@ -148,13 +148,16 @@ function mapNakupStatus(ns){
 }
 
 /* ===== Stav aplikace ===== */
-let me=null, rows=[], reqRows=[], editing=null, errs={}, footMsg='', modalTab='oprava';
+let me=null, rows=[], editing=null, errs={}, footMsg='', modalTab='oprava';
 let sort={col:'created',dir:-1}, filters={q:'',status:'',mine:false}, toastMsg=null, toastKind='';
 let loginBusy=false, loginErr='', dataReady=false, fatal='';
-let reqReady=false;      // nákupní požadavky už načtené (kvůli ověření propojení)
+const reqMap=new Map();   // id nákupního požadavku → data (jen ty, na které odkazuje nějaká oprava)
+const reqUnsub=new Map(); // id → odhlášení odběru jednoho požadavku
+const reqSeen=new Set();  // požadavky, od kterých už přišla první odpověď (i „neexistuje“)
+let reqTimer=null;
 let downOnOverlay=false; // stisk myši začal na ztmavené ploše (kvůli zavírání kliknutím vedle)
 let cfg={sections:[]};   // meta/config – sdílené linky a stroje (společné s nákupem)
-let unsubO=null, unsubR=null, unsubC=null;
+let unsubO=null, unsubC=null;
 const sectionByName = n => (cfg.sections||[]).find(s=>s.name===n);
 
 /* ===== pomocné ===== */
@@ -190,7 +193,10 @@ if(window.registerI18N) window.registerI18N({
 const today = () => new Date().toISOString().slice(0,10);
 const dateCz = s => { if(!s) return ''; const p=String(s).slice(0,10).split('-'); return p.length===3?`${+p[2]}. ${+p[1]}. ${p[0]}.`:s; };
 const badge = (v,defs)=>{const d=defs.find(x=>x.k===v);const t=(d&&d.label)?d.label:v;return `<span class="badge ${d?d.cls:'b-grey'}">${esc(t||'—')}</span>`;};
-const linkedReq = o => o.nakupId ? reqRows.find(r=>r._id===o.nakupId) : null;
+const linkedReq = o => o.nakupId ? reqMap.get(o.nakupId) : null;
+/* Propojení ověřeno = od všech požadavků, na které opravy odkazují, už přišla odpověď
+   (jinak by se na chvíli nabídlo „Vygenerovat nákupní požadavek“ u už propojené opravy). */
+const reqReady = () => dataReady && rows.every(o=>!o.nakupId || reqSeen.has(o.nakupId));
 /* Efektivní stav: první dva ručně (uložený status), od „ve schvalování" se bere z nákupu */
 function effStatus(o){
   const r=linkedReq(o);
@@ -221,15 +227,26 @@ async function loadProfile(user){
   return {uid:user.uid, email:user.email, name:d.name||user.email, role, level, phone:d.phone||'', team:d.team||'—',
           positions:d.positions||[], modules:d.modules||{}};
 }
-function teardown(){ if(unsubO)unsubO(); if(unsubR)unsubR(); if(unsubC)unsubC(); unsubO=unsubR=unsubC=null; rows=[]; reqRows=[]; dataReady=false; }
+function teardown(){ if(unsubO)unsubO(); if(unsubC)unsubC(); unsubO=unsubC=null; reqUnsub.forEach(u=>u()); reqUnsub.clear(); reqMap.clear(); reqSeen.clear(); rows=[]; dataReady=false; }
+/* Z nákupu se čtou JEN požadavky, na které některá oprava odkazuje (nakupId) — ne celá kolekce.
+   Každý odkazovaný požadavek má vlastní odběr, takže stav se dál mění živě. */
+function renderSoon(){ clearTimeout(reqTimer); reqTimer=setTimeout(()=>{ if(!editing) render(); },60); }
+function syncLinkedReqs(){
+  const want=new Set(rows.map(o=>o.nakupId).filter(Boolean));
+  for(const [id,un] of [...reqUnsub]) if(!want.has(id)){ un(); reqUnsub.delete(id); reqMap.delete(id); reqSeen.delete(id); }
+  for(const id of want){
+    if(reqUnsub.has(id)) continue;
+    reqUnsub.set(id, onSnapshot(doc(db,'requests',id), snap=>{
+      if(snap.exists()) reqMap.set(id,Object.assign({_id:id},snap.data())); else reqMap.delete(id);
+      reqSeen.add(id); renderSoon();
+    }, ()=>{ reqSeen.add(id); renderSoon(); }));
+  }
+}
 function subscribe(){
   try{
     unsubO=onSnapshot(query(collection(db,'opravy'),orderBy('createdTs','desc')), snap=>{
-      rows=snap.docs.map(d=>Object.assign({_id:d.id}, d.data())); dataReady=true; if(!editing) render();
+      rows=snap.docs.map(d=>Object.assign({_id:d.id}, d.data())); dataReady=true; syncLinkedReqs(); if(!editing) render();
     }, err=>{ fatal=T('Nemám přístup k datům: ')+err.message; render(); });
-    unsubR=onSnapshot(collection(db,'requests'), snap=>{
-      reqRows=snap.docs.map(d=>Object.assign({_id:d.id}, d.data())); reqReady=true; if(!editing) render();
-    }, ()=>{});
     unsubC=onSnapshot(doc(db,'meta','config'), snap=>{
       const d=snap.data()||{}; cfg={sections:d.sections||[]}; if(!editing) render();
     }, ()=>{});
@@ -389,7 +406,7 @@ function modalView(){
     <div class="foot">
       ${footMsg?`<span class="msg">${esc(footMsg)}</span>`:(ed?'<span class="muted">Pole s <span style="color:#c0392b">*</span> jsou povinná.</span>':'')}
       <div class="r">
-        ${(!isNew&&ed&&reqReady&&!linked)?`<button class="btn-ok" data-a="gen-nakup" data-v="${o._id}">🛒 Vygenerovat nákupní požadavek</button>`:''}
+        ${(!isNew&&ed&&reqReady()&&!linked)?`<button class="btn-ok" data-a="gen-nakup" data-v="${o._id}">🛒 Vygenerovat nákupní požadavek</button>`:''}
         ${(!isNew&&linked)?`<span class="badge b-blue" style="align-self:center">🔗 ${esc(o.nakupPoradove||linked.poradove||'')}</span>`:''}
         <button class="btn-ghost" data-a="close">${ed?'Zrušit':'Zavřít'}</button>
         ${ed?`<button class="btn-primary" data-a="save">${isNew?'Založit':'Uložit změny'}</button>`:''}
