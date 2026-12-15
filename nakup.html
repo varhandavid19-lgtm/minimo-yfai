@@ -1083,7 +1083,7 @@ function render(){ renderInner(); syncDodFrame(); takePendingSup(); }
 /* „➕ Založit požadavek" z Dodavatelů (Robert, 12/2026): nový požadavek s předvyplněným dodavatelem.
    Údaje se doberou z dosavadních požadavků se stejným číslem dodavatele (nejnovější mají přednost). */
 const blankRequest = ()=>({status:'nový',typ:'Nový požadavek',poradove:'',sklad:'',popis:'',duvod:'',priorita:'běžná',mnozstvi:1,jednotka:'ks',cena:'',mena:'CZK',
-  dodavatel:'',vyrobce:'',ucet:'',costcenter:'',usek:'',stroj:'',datum:'',min:0,max:0,newStock:false,servis:false,url:'',notifyEmail:'',poznamka:''});
+  dodavatel:'',vyrobce:'',ucet:'',costcenter:'',usek:'',stroj:'',datum:'',min:0,max:0,newStock:false,servis:false,nCode:'',fCode:'',url:'',notifyEmail:'',poznamka:''});
 function supplierRequest(s){
   const dg=v=>String(v||'').replace(/\D/g,''), codes=(s.codes||[]).map(String).filter(dg);
   const ts=r=>(r.createdTs&&r.createdTs.seconds)||0;
@@ -1529,7 +1529,7 @@ async function boRenew(ids){
       if(!mine) continue;
       try{
         const rec=blankRequest();
-        ['typ','sklad','popis','duvod','priorita','mnozstvi','jednotka','cena','mena','dodavatel','vyrobce','ucet','costcenter','usek','stroj','url','notifyEmail','poznamka','supConfirmed','supplierNo','supplierIco','supplierDue','supplierEmail']
+        ['typ','sklad','popis','duvod','priorita','mnozstvi','jednotka','cena','mena','dodavatel','vyrobce','ucet','costcenter','usek','stroj','url','notifyEmail','poznamka','supConfirmed','supplierNo','supplierIco','supplierDue','supplierEmail','nCode','fCode']
           .forEach(k=>{ if(bo[k]!==undefined) rec[k]=bo[k]; });
         const poradove=nextBoNumber();
         Object.assign(rec,{bo:true,poradove,status:'nový',author:me.uid,authorName:me.name,authorEmail:me.email,created:today(),createdTs:serverTimestamp(),approvedBy:null,approvedAt:null,
@@ -1837,7 +1837,8 @@ function modalView(){
       ${r.bo?`<div class="f"><label>Druh požadavku</label><div class="ro">💼 Budgetová objednávka<input id="e-typ" type="hidden" value="Budgetová objednávka"></div></div>`:r.servis?'':wrapL('typ','Druh požadavku',`<select id="e-typ">${TYPES.map(t=>`<option ${(r.typ||'Nový požadavek')===t?'selected':''}>${esc(t)}</option>`).join('')}</select>`,'span2')}
       <div class="f"><label>Pořadové číslo</label><div class="ro">${isNew?`<span class="muted">přidělí se po uložení${r.bo?' (BO-rok-9000)':r.servis?' (SP-rok-10000)':''}</span>`:esc(r.poradove)}</div></div>
       ${wrap('priorita',`<select id="e-priorita">${PRIORITIES.map(p=>`<option ${r.priorita===p.k?'selected':''}>${p.k}</option>`).join('')}</select>`)}
-      ${wrapL('popis',r.servis?'Popis servisu':'Popis položky',`<textarea id="e-popis" rows="2" placeholder="${r.servis?'V čem servis spočívá (např. výměna chladicího kompresoru)':'Stručně co to je (např. lineární vedení 20 mm)'}">${esc(r.popis)}</textarea>`,'span4',false)}
+      ${wrapL('popis',r.servis?'Popis servisu':'Popis položky',`<textarea id="e-popis" rows="2" placeholder="${r.servis?'V čem servis spočívá (např. výměna chladicího kompresoru)':'Stručně co to je (např. lineární vedení 20 mm)'}">${esc(r.popis)}</textarea>`,r.bo?'span2':'span4',false)}
+      ${r.bo?wrapL('nCode','N-code',`<input id="e-ncode" value="${esc(r.nCode||'')}">`,'',!r._id)+wrapL('fCode','F-code',`<input id="e-fcode" value="${esc(r.fCode||'')}">`,'',!r._id):''}
       ${wrapL('duvod','Důvod objednání',`<textarea id="e-duvod" rows="2" placeholder="${r.servis?'Proč volíme externí servis (např. opravu nezvládne vlastní údržba, je nutný autorizovaný technik výrobce)':'Proč to objednáváme (např. výměna po havárii na Slush02)'}">${esc(r.duvod)}</textarea>`,'span4',true)}
       ${r.bo||r.servis?'':wrap('mnozstvi',`<div class="inline"><input id="e-mnozstvi" type="number" min="0" step="0.01" value="${esc(r.mnozstvi)}"><select id="e-jednotka" style="max-width:80px">${['ks','m','kg'].map(u=>`<option ${(r.jednotka||'ks')===u?'selected':''}>${u}</option>`).join('')}</select></div>`)}
       ${wrapL('cena',r.bo?'Výše budgetu':r.servis?'Cena':'Cena / ks (pokud ji známe)',`<div class="inline"><input id="e-cena" type="number" min="0" step="0.01" value="${esc(r.cena)}" placeholder="${r.bo?'částka budgetu':r.servis?'cena servisu':'Neznám'}"><select id="e-mena" style="max-width:80px">${['CZK','EUR','USD'].map(m=>`<option ${r.mena===m?'selected':''}>${m}</option>`).join('')}</select></div>`,r.bo?'span2':'',!!r.servis)}
@@ -1863,7 +1864,8 @@ function modalView(){
       ${r.servis?'':roL('Druh požadavku',r.typ||'Nový požadavek','span2')}
       ${r.servis?'':ro('sklad',r.sklad)}
       <div class="f"><label>Priorita</label><div class="ro">${badge(r.priorita,PRIORITIES)}</div></div>
-      ${roL(r.servis?'Popis servisu':'Popis položky',r.popis,'span4')}
+      ${roL(r.servis?'Popis servisu':'Popis položky',r.popis,r.bo?'span2':'span4')}
+      ${r.bo?roL('N-code',r.nCode)+roL('F-code',r.fCode):''}
       ${roL('Důvod objednání',r.duvod,'span4')}
       ${r.servis?'':ro('mnozstvi',(r.mnozstvi!==''&&r.mnozstvi!=null)?(r.mnozstvi+' '+(r.jednotka||'ks')):'')}
       <div class="f"><label>${r.servis?'Cena':'Cena / ks'}</label><div class="ro">${(Number(r.cena)||0)?num(r.cena)+' '+esc(r.mena):'<span class="muted">bez ceny</span>'}</div></div>
@@ -2368,6 +2370,7 @@ function collect(){
     mnozstvi:gnum('e-mnozstvi'),jednotka:g('e-jednotka'),cena:gnum('e-cena'),mena:g('e-mena'),dodavatel:g('e-dodavatel'),vyrobce:g('e-vyrobce'),
     ucet:g('e-ucet'),costcenter:g('e-costcenter'),usek:g('e-usek'),stroj:g('e-stroj'),datum:g('e-datum'),
     boId:g('e-boid'),
+    nCode:g('e-ncode'),fCode:g('e-fcode'),
     min:gnum('e-min'),max:gnum('e-max'),url:g('e-url'),notifyEmail:g('e-notify'),poznamka:g('e-poznamka')};
   Object.keys(set).forEach(k=>{if(set[k]!==undefined)editing[k]=set[k];});
   const ns=document.getElementById('e-newstock'); if(ns) editing.newStock=ns.checked;
@@ -2414,6 +2417,7 @@ function validate(){
   // u servisu je povinný i termín (kromě případu, kdy ho uživatel po vložení PO nesmí měnit)
   if(editing.servis && !editing.bo && !editing.datum && (P().edit || !((editing.files||[]).some(x=>x.cat==='po') || (!editing._id && pendingFiles.some(p=>p.cat==='po'))))) errs.datum='Povinné pole';
   if((editing.bo||editing.servis) && !String(editing.dodavatel||'').trim()) errs.dodavatel='Povinné pole';   // u BO a servisu je dodavatel povinný
+  if(editing.bo && !editing._id){ if(!String(editing.nCode||'').trim()) errs.nCode='Povinné pole'; if(!String(editing.fCode||'').trim()) errs.fCode='Povinné pole'; }   // nová BO musí mít N-code a F-code (starší se doplňují dodatečně)
   // termín servisu nesmí být v minulosti; hlídá se u nového, nově servisního nebo změněného data (starší servis jde dál uložit)
   if(editing.servis && !editing.bo && editing.datum && editing.datum<localDay()){ const old=rows.find(x=>x._id===editing._id); if(!old || !old.servis || old.datum!==editing.datum) errs.datum='Datum nesmí být v minulosti'; }
   if(editing.url&&!/^https?:\/\//i.test(editing.url))errs.url='Odkaz musí začínat http:// nebo https://';
