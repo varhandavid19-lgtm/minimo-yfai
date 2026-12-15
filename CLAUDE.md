@@ -929,3 +929,4 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - Čtení textu z PDF (`ireqPdfLines(file,true)`): pdf.js odděluje znaky s diakritikou do samostatných kousků („Nab í dka“); režim `tight` je spojí podle mezer, používá ho hledání čísla nabídky (`offerNoFromFile`) i čtení PO (`poText`). Import položek z PDF zůstává na původním řazení.
 - BO má pole `nCode` (N-code) a `fCode` (F-code) hned za popisem (popis je u BO poloviční). Povinná u každé BO (i starší BO se bez nich neuloží). Automaticky založená BO je zdědí.
 - Sloupec Objednávka v tabulce ukazuje i N-code a F-code (u BO); filtr sloupce Objednávka v nich hledá.
+- BO dodavatele „Lama agency s.r.o.“ (`BO_FEE_SUP`, `BO_FEE_PCT`=5): k ceně každého přiřazeného požadavku (bez DPH) se přičítá 5 %, vidět jako řádek „příplatek“ pod požadavkem v kartě Čerpání a odečítá se z budgetu (`boRate`, `boFee`, `boCost`). Platí i při kontrole překročení budgetu; doprava se nenavyšuje.

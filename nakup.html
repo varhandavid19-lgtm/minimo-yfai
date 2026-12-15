@@ -1477,12 +1477,17 @@ const boVal = (r,mena) => { const e=totalEur(r); return mena==='EUR'?e:e*((cfg?.
 function boSums(bo){
   const list=rows.filter(r=>!r.bo&&r.boId===bo._id&&r.status!=='zamítnuto').sort((a,b)=>String(a.poradove||'').localeCompare(String(b.poradove||''),'cs',{numeric:true}));
   let drawn=0, res=0;
-  list.forEach(r=>{ const v=boVal(r,bo.mena); if(boDrawn(r)) drawn+=v; else res+=v; });
+  list.forEach(r=>{ const v=boCost(r,bo); if(boDrawn(r)) drawn+=v; else res+=v; });
   const ship=bo.doprava||[]; ship.forEach(t=>{ drawn+=boShipVal(t,bo.mena); });
   const budget=total(bo);
   return {list,ship,budget,drawn,res,left:budget-drawn-res};
 }
 const boSupKey = t => supNorm(canonSupplier(t))||String(t||'').trim().toLowerCase();
+/* Zvláštní BO: u dodavatele Lama agency s.r.o. se k ceně (bez DPH) každého přiřazeného požadavku přičítá 5 % a ty se odečítají z budgetu. */
+const BO_FEE_SUP = 'Lama agency s.r.o.', BO_FEE_PCT = 5;
+const boRate = bo => (bo && boSupKey(bo.dodavatel)===boSupKey(BO_FEE_SUP)) ? BO_FEE_PCT/100 : 0;
+const boFee = (r,bo) => boVal(r,bo.mena)*boRate(bo);
+const boCost = (r,bo) => boVal(r,bo.mena)+boFee(r,bo);
 const boFits = (bo,r) => !String(r.dodavatel||'').trim() || boSupKey(bo.dodavatel)===boSupKey(r.dodavatel);
 const boAssignable = r => !r.bo && r.status==='schváleno' && !boOf(r);
 const boOpen = bo => bo.status==='odesláno' && /PL\s?\d{6}/i.test(String(bo.orderNo||''));   // náklady jdou přiřadit jen na BO s odeslaným PO a číslem PL
@@ -1497,7 +1502,7 @@ async function boAssign(list,bo){
   const skip=list.filter(r=>!ok.includes(r)).map(r=>`${r.poradove}: ${r.status!=='schváleno'?'není ve stavu schváleno':boOf(r)?'už je v '+boOf(r).poradove:'jiný dodavatel'}`);
   const skipTxt=skip.length?`\n\nPřeskočí se:\n${skip.slice(0,20).join('\n')}`:'';
   if(!ok.length){ await info('Do BO nejde přiřadit žádný z vybraných požadavků.'+skipTxt); return false; }
-  const add=ok.reduce((a,r)=>a+boVal(r,bo.mena),0), noPrice=ok.filter(r=>!total(r)).length;
+  const add=ok.reduce((a,r)=>a+boCost(r,bo),0), noPrice=ok.filter(r=>!total(r)).length;
   if(add-boSums(bo).left>0.005){ if(!await askYes(boOverText(bo,add)+skipTxt,{title:'Překročení budgetu',ok:'Přiřadit'})) return false; }
   else if(skipTxt && !await askYes(`Přiřadit ${czCount(ok.length)} do ${bo.poradove}?`+skipTxt,{title:'Čerpání z BO',ok:'Přiřadit'})) return false;
   let n=0;
@@ -1554,7 +1559,7 @@ async function boCheckSave(){
   if(!boOpen(bo)){ await info(`Na ${bo.poradove} nejde přiřadit. ${boNeed}.`); return false; }
   if(editing.status!=='schváleno' && !(prev && editing.status==='odesláno')){ await info('K BO jde přiřadit jen požadavek ve stavu „schváleno".'); return false; }
   if(!boFits(bo,editing)){ await info(`${bo.poradove} je pro dodavatele ${bo.dodavatel||'—'}, požadavek má ${editing.dodavatel}.`); return false; }
-  const add=boVal(editing,bo.mena);
+  const add=boCost(editing,bo);
   if(add-boSums(bo).left>0.005 && !await askYes(boOverText(bo,add),{title:'Překročení budgetu',ok:'Přiřadit'})) return false;
   if(!String(editing.dodavatel||'').trim()) editing.dodavatel=bo.dodavatel||'';
   note('přiřazen k '+bo.poradove);
@@ -1587,6 +1592,7 @@ function boDrawView(bo){
   const pct=v=>s.budget>0?Math.max(0,Math.min(100,v/s.budget*100)):0;
   const m=(l,v,col)=>`<div class="bom"><span>${l}</span><b${col?` style="color:${col}"`:''}>${num(v)} ${esc(c)}</b></div>`;
   const tr=r=>`<tr><td><b>${esc(r.poradove)}</b></td><td style="white-space:normal">${esc(String(r.popis||r.duvod||'').slice(0,80))}</td><td>${esc(statusLabel(r.status))}</td><td>${boDrawn(r)?'<span class="badge b-green">vyčerpáno</span>':'<span class="badge b-blue">rezervováno</span>'}</td><td class="num">${total(r)?num(boVal(r,c))+' '+esc(c):'<span class="muted">bez ceny</span>'}</td>${edit?`<td><button class="rowbtn" data-a="bo-remove" data-v="${r._id}">Odebrat</button></td>`:''}</tr>`;
+  const trf=r=>tr(r)+(boRate(bo)>0&&total(r)?`<tr class="bofee"><td></td><td style="white-space:normal;color:#6b7688">příplatek ${BO_FEE_PCT} % z ceny bez DPH</td><td></td><td>${boDrawn(r)?'<span class="badge b-green">vyčerpáno</span>':'<span class="badge b-blue">rezervováno</span>'}</td><td class="num">${num(boFee(r,bo))} ${esc(c)}</td>${edit?'<td></td>':''}</tr>`:'');
   const shipRow=t=>`<tr><td><b>Doprava</b></td><td style="white-space:normal">${esc(t.by||'')} · ${esc(dateCz(t.datum))}${t.mena!==c?` · zadáno ${esc(num(t.castka))} ${esc(t.mena)}`:''}</td><td></td><td><span class="badge b-green">vyčerpáno</span></td><td class="num">${num(boShipVal(t,c))} ${esc(c)}</td>${edit?`<td><button class="rowbtn" data-a="bo-ship-del" data-v="${esc(t.id)}">Odebrat</button></td>`:''}</tr>`;
   const ship=boShip&&boShip.id===bo._id?boShip:null;
   const pick=boPick&&boPick.id===bo._id?boPick:null;
@@ -1594,10 +1600,11 @@ function boDrawView(bo){
   return `<div class="boview">
     <div class="bogrid">${m('Budget',s.budget)}${m('Vyčerpáno',s.drawn)}${m('Rezervováno',s.res)}${m('Zbývá',s.left,s.left<0?'#c0392b':'#1f7a46')}</div>
     <div class="bobar"><i style="width:${pct(s.drawn)}%;background:#1b4b8f"></i><i style="width:${pct(s.res)}%;background:#85b7eb"></i></div>
-    ${s.list.length||s.ship.length?`<div class="tblwrap"><table><thead><tr><th class="no-sort">Požadavek</th><th class="no-sort">Popis</th><th class="no-sort">Stav</th><th class="no-sort">Čerpání</th><th class="no-sort">Částka</th>${edit?'<th class="no-sort"></th>':''}</tr></thead><tbody>${s.list.map(tr).join('')}${s.ship.map(shipRow).join('')}</tbody></table></div>`:'<p class="muted">K této BO zatím není přiřazený žádný požadavek ani doprava.</p>'}
+    ${boRate(bo)>0?`<p class="muted">U této BO se k ceně každého požadavku (bez DPH) přičítá ${BO_FEE_PCT} %. Příplatek se odečítá z budgetu a je vidět v řádku pod požadavkem.</p>`:''}
+    ${s.list.length||s.ship.length?`<div class="tblwrap"><table><thead><tr><th class="no-sort">Požadavek</th><th class="no-sort">Popis</th><th class="no-sort">Stav</th><th class="no-sort">Čerpání</th><th class="no-sort">Částka</th>${edit?'<th class="no-sort"></th>':''}</tr></thead><tbody>${s.list.map(trf).join('')}${s.ship.map(shipRow).join('')}</tbody></table></div>`:'<p class="muted">K této BO zatím není přiřazený žádný požadavek ani doprava.</p>'}
     ${edit&&!boOpen(bo)?`<p class="muted">${bo.status==='uzavřeno'?'BO je uzavřená, nové náklady na ni přiřadit nejde.':`Přiřazovat náklady zatím nejde. ${boNeed}.`}</p>`:''}
     ${edit&&boOpen(bo)?(pick?`<div class="bopick"><b>Schválené požadavky od dodavatele ${esc(bo.dodavatel||'—')}</b>
-      ${free.length?free.map(r=>`<label><input type="checkbox" data-a="bo-pick" data-v="${r._id}" ${pick.sel.has(r._id)?'checked':''}> <b>${esc(r.poradove)}</b> ${esc(String(r.popis||r.duvod||'').slice(0,70))} — ${total(r)?num(boVal(r,c))+' '+esc(c):'bez ceny'}</label>`).join(''):'<p class="muted">Žádný volný schválený požadavek tohoto dodavatele.</p>'}
+      ${free.length?free.map(r=>`<label><input type="checkbox" data-a="bo-pick" data-v="${r._id}" ${pick.sel.has(r._id)?'checked':''}> <b>${esc(r.poradove)}</b> ${esc(String(r.popis||r.duvod||'').slice(0,70))} — ${total(r)?num(boVal(r,c))+' '+esc(c)+(boRate(bo)>0?` + ${BO_FEE_PCT} % = ${num(boCost(r,bo))} ${esc(c)}`:''):'bez ceny'}</label>`).join(''):'<p class="muted">Žádný volný schválený požadavek tohoto dodavatele.</p>'}
       <div><button class="btn-primary" data-a="bo-add">Přiřadit vybrané</button> <button class="btn-ghost" data-a="bo-picker">Zavřít</button></div></div>`
     :'<button class="btn-ghost" data-a="bo-picker">+ Přidat existující požadavky</button>'):''}
     ${edit&&boOpen(bo)?(ship?`<div class="bopick" style="margin-top:12px"><b>Doprava – odečte se z budgetu ${esc(bo.poradove)}</b>
