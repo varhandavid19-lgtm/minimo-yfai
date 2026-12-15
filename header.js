@@ -121,7 +121,7 @@
     var OPRAVY_OWNERS = ['david.varhan@yanfeng.com','varhan@minimo.yfai','varhandavid19@gmail.com'];
     function opravyLink(){
       var who = String(o.email||o.user||'').trim().toLowerCase();
-      if(OPRAVY_OWNERS.indexOf(who)<0) return '';
+      if(OPRAVY_OWNERS.indexOf(who)<0 && who!=='robert.pavlicek@yanfeng.com') return '';
       return '<a class="'+(o.cur==='opravy'?'cur':'')+'" href="opravy.html">🛠️ '+tr('Externí opravy')+'</a>';
     }
     // Engineering vidí správci (podle e-mailu) a lidé s pozicí PE nebo PE coordinator.

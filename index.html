@@ -215,6 +215,8 @@ function loginView(){
 }
 
 const OPRAVY_OWNERS = ['david.varhan@yanfeng.com','varhan@minimo.yfai','varhandavid19@gmail.com'];
+const OPRAVY_ONLY = ['robert.pavlicek@yanfeng.com']; // jen Externí opravy (ne ostatní moduly)
+const canOpravy = () => isOpravyOwner() || OPRAVY_ONLY.includes(String((me&&me.email)||'').trim().toLowerCase());
 const isOpravyOwner = () => OPRAVY_OWNERS.includes(String((me&&me.email)||'').trim().toLowerCase());
 /* Engineering vidí správci a lidé s pozicí PE nebo PE coordinator.
    Stejný seznam je v header.js, engineering.html i v pravidlech Firestore. */
@@ -259,7 +261,7 @@ function appView(){
     : m.sfwOnly ? sfwAccess()!=='none'
     : m.lamaOnly ? lamaAccess()!=='none'
     : m.energyOnly ? energyAccess()!=='none'
-    : m.ownerOnly ? isOpravyOwner()
+    : m.ownerOnly ? canOpravy()
     : (!m.key || resolveModule(myModules,myLevel,m.key)!=='none')).map(m=> m.active
     ? `<a class="tile active" href="${m.href}">
          <span class="ico">${m.ico}</span>
