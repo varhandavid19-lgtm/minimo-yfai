@@ -1838,7 +1838,7 @@ function modalView(){
       <div class="f"><label>Pořadové číslo</label><div class="ro">${isNew?`<span class="muted">přidělí se po uložení${r.bo?' (BO-rok-9000)':r.servis?' (SP-rok-10000)':''}</span>`:esc(r.poradove)}</div></div>
       ${wrap('priorita',`<select id="e-priorita">${PRIORITIES.map(p=>`<option ${r.priorita===p.k?'selected':''}>${p.k}</option>`).join('')}</select>`)}
       ${wrapL('popis',r.servis?'Popis servisu':'Popis položky',`<textarea id="e-popis" rows="2" placeholder="${r.servis?'V čem servis spočívá (např. výměna chladicího kompresoru)':'Stručně co to je (např. lineární vedení 20 mm)'}">${esc(r.popis)}</textarea>`,r.bo?'span2':'span4',false)}
-      ${r.bo?wrapL('nCode','N-code',`<input id="e-ncode" value="${esc(r.nCode||'')}">`,'',!r._id)+wrapL('fCode','F-code',`<input id="e-fcode" value="${esc(r.fCode||'')}">`,'',!r._id):''}
+      ${r.bo?wrapL('nCode','N-code',`<input id="e-ncode" value="${esc(r.nCode||'')}">`,'',true)+wrapL('fCode','F-code',`<input id="e-fcode" value="${esc(r.fCode||'')}">`,'',true):''}
       ${wrapL('duvod','Důvod objednání',`<textarea id="e-duvod" rows="2" placeholder="${r.servis?'Proč volíme externí servis (např. opravu nezvládne vlastní údržba, je nutný autorizovaný technik výrobce)':'Proč to objednáváme (např. výměna po havárii na Slush02)'}">${esc(r.duvod)}</textarea>`,'span4',true)}
       ${r.bo||r.servis?'':wrap('mnozstvi',`<div class="inline"><input id="e-mnozstvi" type="number" min="0" step="0.01" value="${esc(r.mnozstvi)}"><select id="e-jednotka" style="max-width:80px">${['ks','m','kg'].map(u=>`<option ${(r.jednotka||'ks')===u?'selected':''}>${u}</option>`).join('')}</select></div>`)}
       ${wrapL('cena',r.bo?'Výše budgetu':r.servis?'Cena':'Cena / ks (pokud ji známe)',`<div class="inline"><input id="e-cena" type="number" min="0" step="0.01" value="${esc(r.cena)}" placeholder="${r.bo?'částka budgetu':r.servis?'cena servisu':'Neznám'}"><select id="e-mena" style="max-width:80px">${['CZK','EUR','USD'].map(m=>`<option ${r.mena===m?'selected':''}>${m}</option>`).join('')}</select></div>`,r.bo?'span2':'',!!r.servis)}
@@ -2417,7 +2417,7 @@ function validate(){
   // u servisu je povinný i termín (kromě případu, kdy ho uživatel po vložení PO nesmí měnit)
   if(editing.servis && !editing.bo && !editing.datum && (P().edit || !((editing.files||[]).some(x=>x.cat==='po') || (!editing._id && pendingFiles.some(p=>p.cat==='po'))))) errs.datum='Povinné pole';
   if((editing.bo||editing.servis) && !String(editing.dodavatel||'').trim()) errs.dodavatel='Povinné pole';   // u BO a servisu je dodavatel povinný
-  if(editing.bo && !editing._id){ if(!String(editing.nCode||'').trim()) errs.nCode='Povinné pole'; if(!String(editing.fCode||'').trim()) errs.fCode='Povinné pole'; }   // nová BO musí mít N-code a F-code (starší se doplňují dodatečně)
+  if(editing.bo){ if(!String(editing.nCode||'').trim()) errs.nCode='Povinné pole'; if(!String(editing.fCode||'').trim()) errs.fCode='Povinné pole'; }   // každá BO musí mít N-code a F-code
   // termín servisu nesmí být v minulosti; hlídá se u nového, nově servisního nebo změněného data (starší servis jde dál uložit)
   if(editing.servis && !editing.bo && editing.datum && editing.datum<localDay()){ const old=rows.find(x=>x._id===editing._id); if(!old || !old.servis || old.datum!==editing.datum) errs.datum='Datum nesmí být v minulosti'; }
   if(editing.url&&!/^https?:\/\//i.test(editing.url))errs.url='Odkaz musí začínat http:// nebo https://';
