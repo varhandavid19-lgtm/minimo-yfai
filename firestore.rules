@@ -105,7 +105,7 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if signedIn()
                     && request.resource.data.author == request.auth.uid
-                    && request.resource.data.status == 'nový';
+                    && request.resource.data.status in ['nový','ve schvalování'];
       allow update: if canEdit()
                     || (isSchvalovatel()
                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['approvedBy','approvedAt','status','poznamka','hist']))
