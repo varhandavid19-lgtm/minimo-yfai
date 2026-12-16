@@ -1837,9 +1837,9 @@ function modalView(){
   const body = ed ? `
       ${r.bo?'':`<div class="f ${r.servis?'':'span2'} ${errs.sklad?'invalid':''}">${r.servis?'<input type="hidden" id="e-typ" value="Nový požadavek">':`<label>${lab('sklad')}</label>`}
         <div class="inline">
-          ${r.servis?'':`<input id="e-sklad" value="${esc(r.sklad)}" placeholder="SKL-… (nebo TXT)" ${isTxt||(isNew&&!exOn)?'disabled':''}>
+          ${r.servis?'':`<input id="e-sklad" value="${esc(r.sklad)}" placeholder="SKL-…" ${isTxt||(isNew&&!exOn)?'disabled':''}>
           <button type="button" class="iconbtn" data-a="qr-open" title="Naskenovat QR / čárový kód" ${isNew&&!exOn?'disabled':''}>📷</button>`}
-          <div class="chkcol">${isNew?`<label class="txtchk" title="Položka už má skladové číslo"><input type="checkbox" id="e-exist" ${exOn?'checked':''}>Existující skladová položka</label>`:''}<label class="txtchk" title="Položka nemá skladové číslo"><input type="checkbox" id="e-txt" ${isTxt?'checked':''}>TXT</label><label class="txtchk"><input type="checkbox" id="e-servis" ${r.servis?'checked':''}>SERVIS</label></div>
+          <div class="chkcol">${isNew?`<label class="txtchk" title="Položka už má skladové číslo"><input type="checkbox" id="e-exist" ${exOn?'checked':''}>Existující skladová položka</label>`:''}<label class="txtchk" title="Položka nemá skladové číslo"><input type="checkbox" id="e-txt" ${isTxt?'checked':''}>Neskladová položka</label><label class="txtchk"><input type="checkbox" id="e-servis" ${r.servis?'checked':''}>SERVIS</label></div>
         </div>${errs.sklad?`<span class="err">${esc(errs.sklad)}</span>`:''}</div>`}
       ${statusLocked
         ? `<div class="f span2"><label>Stav schvalování</label><div class="ro">${esc(isNew?'nový':statusLabel(r.status||'nový'))}</div><div id="auto-hint" class="autohint grey">${isNew?'Nový požadavek se vždy založí ve stavu „nový". Stav pak mění ručně jen sklad nebo admin.':'Stav mění ručně jen sklad nebo admin — doplnění ceny stav automaticky nezmění.'}</div></div>`
@@ -1895,7 +1895,7 @@ function modalView(){
       <div class="f span2"><label>Zadal</label><div class="ro">${esc(r.authorName||'—')} · ${esc(dateCz(r.created))}</div></div>
       <div class="f span2"><label>Schválil</label><div class="ro">${r.approvedBy?esc(r.approvedBy)+' · '+esc(dateCz(r.approvedAt)):'<span class="muted">zatím neschváleno</span>'}</div></div>`;
   const roleBar = ed && (r.bo||r.servis) ? '' : ed
-      ? `<div class="robar">Vyplň ručně, nebo klikni na 📷 u <b>skladového čísla</b> a naskenuj štítek dílu. Pokud položka skladové číslo nemá, zaškrtni <b>TXT</b>.</div>`
+      ? `<div class="robar">Vyplň ručně, nebo klikni na 📷 u <b>skladového čísla</b> a naskenuj štítek dílu. Pokud položka skladové číslo nemá, zaškrtni <b>Neskladová položka</b>.</div>`
       : (me.role==='schvalovatel'
       ? `<div class="robar">Jako schvalovatel požadavek neupravuješ — rozhoduješ o něm tlačítky dole. Změny údajů zadej skladu.</div>`
       : `<div class="robar">Požadavek je jen ke čtení. Změnu domluv se skladem.</div>`);
@@ -2424,7 +2424,7 @@ function validate(){
     if(empty(editing[f.id])) errs[f.id]='Povinné pole';
   });
   if(empty(editing.duvod))errs.duvod='Povinné pole';
-  if(!editing._id && !editing.bo && !editing.servis && !String(editing.sklad||'').trim()) errs.sklad='Vyber Existující skladová položka (a napiš číslo), TXT, nebo SERVIS';
+  if(!editing._id && !editing.bo && !editing.servis && !String(editing.sklad||'').trim()) errs.sklad='Vyber Existující skladová položka (a napiš číslo), Neskladová položka, nebo SERVIS';
   if(editing.servis && !editing.bo && !(Number(editing.cena)>0)) errs.cena='Povinné pole';   // u servisu je cena povinná
   // u servisu je povinný i termín (kromě případu, kdy ho uživatel po vložení PO nesmí měnit)
   if(editing.servis && !editing.bo && !editing.datum && (P().edit || !((editing.files||[]).some(x=>x.cat==='po') || (!editing._id && pendingFiles.some(p=>p.cat==='po'))))) errs.datum='Povinné pole';
@@ -3580,7 +3580,7 @@ function applyPickLock(){
   const ok=tx.checked||sv.checked||!!(sk&&sk.value.trim());
   b.classList.toggle('needpick',!ok);
   let msg=document.getElementById('needpick-msg');
-  const ex=document.getElementById('e-exist'), txt=ex&&ex.checked?'Napiš nebo naskenuj skladové číslo položky. Potom půjde požadavek vyplnit.':'Nejdřív vyber: Existující skladová položka, TXT, nebo SERVIS. Potom půjde požadavek vyplnit.';
+  const ex=document.getElementById('e-exist'), txt=ex&&ex.checked?'Napiš nebo naskenuj skladové číslo položky. Potom půjde požadavek vyplnit.':'Nejdřív vyber: Existující skladová položka, Neskladová položka, nebo SERVIS. Potom půjde požadavek vyplnit.';
   if(msg) msg.textContent=txt;
   if(ok){ if(msg) msg.remove(); }
   else if(!msg){ msg=document.createElement('div'); msg.id='needpick-msg'; msg.className='needpick-msg'; msg.className='needpick-msg'; msg.textContent=txt; b.querySelector('.form')?.before(msg); }
