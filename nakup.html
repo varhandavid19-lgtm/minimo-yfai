@@ -2791,7 +2791,10 @@ async function handleFilesBase(fileList,cat){
    ========================================================== */
 
 /* Sloupce tabulky importu = pole budoucího požadavku. */
+/* Rozhodovací místo u každého řádku importu — stejné tři volby jako v okně nového požadavku. */
+const IREQ_VOLBY=[{v:'nesklad',t:'Neskladová položka'},{v:'servis',t:'Servis-služba'},{v:'exist',t:'Existující skladová položka'}];
 const IREQ_COLS=[
+  {k:'volba',      l:'Typ položky',          w:200, req:true, opts:()=>IREQ_VOLBY},
   {k:'sklad',      l:'Skladové č.',          w:110},
   {k:'popis',      l:'Popis',                w:230, req:true},
   {k:'mnozstvi',   l:'Množ.',                w:78,  num:true, req:true},
@@ -2817,11 +2820,11 @@ const IREQ_COLS=[
   {k:'poznamka',   l:'Poznámka',             w:170}
 ];
 /* Pole, která jde vyplnit hromadně v záhlaví (pořadí = pořadí v okně). */
-const IREQ_HEAD=['typ','priorita','dodavatel','vyrobce','ucet','costcenter','usek','stroj','duvod','url','notifyEmail','poznamka'];
+const IREQ_HEAD=['volba','typ','priorita','dodavatel','vyrobce','ucet','costcenter','usek','stroj','duvod','url','notifyEmail','poznamka'];
 const ireqEmptyHead=()=>{const h={};IREQ_HEAD.forEach(k=>h[k]='');return h;};
 const ireqCol=k=>IREQ_COLS.find(c=>c.k===k)||{k,l:k};
 function ireqNewRow(from){
-  return Object.assign({_k:'r'+(++impKey), sklad:'', newStock:false, min:'', max:'', popis:'', mnozstvi:1, jednotka:'ks', cena:'', mena:'CZK',
+  return Object.assign({_k:'r'+(++impKey), volba:'', sklad:'', newStock:false, min:'', max:'', popis:'', mnozstvi:1, jednotka:'ks', cena:'', mena:'CZK',
     typ:'Nový požadavek', priorita:'běžná', dodavatel:'', vyrobce:'', ucet:'', costcenter:'',
     usek:'', stroj:'', datum:'', duvod:'', url:'', notifyEmail:'', poznamka:''}, from||{});
 }
@@ -3157,7 +3160,8 @@ function ireqCellHtml(r,c){
   if(c.calc) return `<td class="num" id="ireq-tot-${r._k}">${(Number(r.cena)||0)?num(ireqRowTotal(r))+' '+esc(r.mena):'<span class="muted">—</span>'}</td>`;
   if(!impReq.edit){
     let v=r[c.k];
-    if(c.chk) return `<td class="${bad?'bad':''}" style="text-align:center">${r.newStock?'✔':'<span class="muted">—</span>'}</td>`;
+    if(c.chk) return `<td class="${bad?'bad':''}" style="text-align:center">${r.newStock&&r.volba==='nesklad'?'✔':'<span class="muted">—</span>'}</td>`;
+    if(c.k==='volba') v=(IREQ_VOLBY.find(o=>o.v===v)||{}).t||'';
     if(c.stock && !r.newStock) v='';
     if(c.k==='ucet') v=v?accLabel(v):'';
     else if(c.k==='costcenter') v=v?ccLabel(v):'';
@@ -3166,7 +3170,9 @@ function ireqCellHtml(r,c){
   }
   const nm=`${r._k}|${c.k}`;
   let inner;
-  if(c.chk) return `<td class="${bad?'bad':''}" style="text-align:center"><input type="checkbox" data-ir="${nm}" ${r.newStock?'checked':''} title="Zaškrtni, jde-li o skladovou položku (pak je povinné MIN a MAX)"></td>`;
+  if(c.k==='volba') return `<td class="${bad?'bad':''}"><select data-ir="${nm}"><option value="">— vyber —</option>${ireqOptionsHtml(c,r,r.volba)}</select></td>`;
+  if(c.k==='sklad' && r.volba!=='exist') return `<td><input disabled value="" placeholder="${r.volba?'není potřeba':''}" style="background:#eef0f3;cursor:not-allowed"></td>`;
+  if(c.chk) return `<td class="${bad?'bad':''}" style="text-align:center"><input type="checkbox" data-ir="${nm}" ${r.newStock&&r.volba==='nesklad'?'checked':''} ${r.volba==='nesklad'?'':'disabled'} title="${r.volba==='nesklad'?'Zaškrtni, jde-li o novou skladovou položku (pak je povinné MIN a MAX)':'Jde jen u volby Neskladová položka'}"></td>`;
   if(c.stock) return `<td class="${bad?'bad':''}"><input type="number" min="0" step="1" data-ir="${nm}" value="${esc(r[c.k]===''||r[c.k]==null?'':r[c.k])}" ${r.newStock?'':'disabled'} style="${r.newStock?'':'background:#eef0f3;cursor:not-allowed'}"></td>`;
   if(c.opts) inner=`<select data-ir="${nm}">${c.k==='stroj'||c.k==='ucet'||c.k==='costcenter'||c.k==='usek'?`<option value="">— —</option>`:''}${ireqOptionsHtml(c,r,r[c.k])}</select>`;
   else if(c.date) inner=`<input type="date" data-ir="${nm}" value="${esc(r[c.k]||'')}">`;
@@ -3288,6 +3294,7 @@ function bindIreq(){
           if(!r.newStock){ r[q]=''; i.value=''; } });
         return;
       }
+      if(f==='volba'){ r.volba=el.value; if(r.volba!=='nesklad'){ r.newStock=false; r.min=''; r.max=''; } delete impReq.errs[k]; renderKeepScroll(); return; }
       r[f]=(f==='mnozstvi'||f==='cena'||f==='min'||f==='max')?(el.value===''?'':Number(el.value)):el.value;
       if(f==='cena'||f==='mnozstvi'||f==='mena') ireqRefreshTotal(k);
       if(f==='usek'){ r.stroj=''; renderKeepScroll(); }
@@ -3325,6 +3332,14 @@ function ireqValidate(){
     if(fld('usek').req && !r.usek) e.usek=1;
     if(fld('priorita').req && !r.priorita) e.priorita=1;
     if(r.url && !/^https?:\/\//i.test(r.url)) e.url=1;
+    if(!r.volba) e.volba=1;
+    if(r.volba!=='nesklad'){ r.newStock=false; r.min=''; r.max=''; }
+    if(r.volba==='exist' && (!String(r.sklad||'').trim() || String(r.sklad).trim().toUpperCase()==='TXT')) e.sklad=1;
+    if(r.volba==='servis'){   // stejná pravidla jako servis v okně požadavku
+      if(!(Number(r.cena)>0)) e.cena=1;
+      if(!String(r.dodavatel||'').trim()) e.dodavatel=1;
+      if(!r.datum || r.datum<localDay()) e.datum=1;
+    }
     if(r.newStock){   // skladová položka → MIN a MAX povinné (MAX ≥ MIN)
       if(!(Number(r.min)>0)) e.min=1;
       if(!(Number(r.max)>0) || Number(r.min)>Number(r.max)) e.max=1;
@@ -3354,17 +3369,20 @@ async function ireqCreate(){
     catch(e){ impReq.busy=false; render(); toast('Nabídku se nepodařilo nahrát: '+(e.message||''),'err'); return; }
   }
   const zdroj=impReq.fileInfo?` z nabídky ${impReq.fileInfo.name}`:'';
-  let ok=0, fail=0, lastErr='';
+  let ok=0, fail=0, lastErr='';  let spLast=0;
   for(const r of R){
     try{
-      const poradove=await nextNumber();
+      const sv=r.volba==='servis';
+      let poradove;
+      if(sv){ const m=/^(.*-)(\d+)$/.exec(nextSpNumber()); spLast=Math.max(Number(m[2]),spLast+1); poradove=m[1]+spLast; }
+      else poradove=await nextNumber();
       const hist=[`${today()} · ${me.name} · založil požadavek importem${zdroj}`];
-      const rec={ poradove, status:'nový', typ:r.typ||'Nový požadavek', sklad:String(r.sklad||'').trim(),
+      const rec={ poradove, status:'nový', typ:sv?'Nový požadavek':(r.typ||'Nový požadavek'), servis:sv, sklad:sv?'':r.volba==='nesklad'?'TXT':String(r.sklad||'').trim(),
         popis:String(r.popis||'').trim(), duvod:String(r.duvod||'').trim(), priorita:r.priorita||'běžná',
-        mnozstvi:Number(r.mnozstvi)||0, jednotka:r.jednotka||'ks', cena:Number(r.cena)||0, mena:r.mena||'CZK',
+        mnozstvi:sv?1:(Number(r.mnozstvi)||0), jednotka:sv?'ks':(r.jednotka||'ks'), cena:sv?Math.round((Number(r.cena)||0)*(Number(r.mnozstvi)||1)*100)/100:(Number(r.cena)||0), mena:r.mena||'CZK',
         dodavatel:canonSupplier(r.dodavatel), vyrobce:String(r.vyrobce||'').trim(),
         ucet:r.ucet||'', costcenter:r.costcenter||'', usek:r.usek||'', stroj:r.stroj||'', datum:r.datum||'',
-        min:r.newStock?(Number(r.min)||0):0, max:r.newStock?(Number(r.max)||0):0, newStock:!!r.newStock, url:String(r.url||'').trim(), notifyEmail:String(r.notifyEmail||'').trim(),
+        min:r.newStock?(Number(r.min)||0):0, max:r.newStock?(Number(r.max)||0):0, newStock:!!r.newStock, url:String(r.url||'').trim(), notifyEmail:String(r.notifyEmail||'').trim()||(sv?me.email:''),
         poznamka:String(r.poznamka||'').trim(),
         author:me.uid, authorName:me.name, authorEmail:me.email, created:today(), createdTs:serverTimestamp(),
         approvedBy:null, approvedAt:null, hist };

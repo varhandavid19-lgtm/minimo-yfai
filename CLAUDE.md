@@ -934,3 +934,4 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - Nový požadavek má tři vzájemně se vylučující volby: „Existující skladová položka“ (`#e-exist`, jen v paměti `_exist`; odemkne skladové číslo a 📷, to je pak povinné, „založit jako novou skladovou položku“ je neaktivní), TXT, SERVIS.
 - Volba TXT se v okně požadavku jmenuje „Neskladová položka“ (`#e-txt`, v datech dál `sklad:"TXT"`); skladové číslo nevyžaduje a „založit jako novou skladovou položku“ je u ní aktivní.
 - Volba SERVIS se v okně požadavku jmenuje „Servis-služba“ (v datech dál pole `servis`).
+- „+ Import požadavků“: každý řádek má povinný sloupec „Typ položky“ (`volba`: nesklad / servis / exist, jde doplnit i hromadně). nesklad → `sklad:"TXT"`, jde zaškrtnout nová skladová položka; exist → povinné skladové číslo; servis → číslo SP, povinná cena, dodavatel, datum (ne v minulosti), uloží se 1 ks s celkovou cenou.
