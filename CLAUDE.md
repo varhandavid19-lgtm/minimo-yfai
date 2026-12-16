@@ -933,3 +933,4 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - Okno nového požadavku (ne BO): dokud není napsané skladové číslo nebo zaškrtnuté TXT či SERVIS, jsou ostatní pole, přílohy a tlačítko Založit neaktivní (`applyPickLock`, kontrola i ve `validate`).
 - Nový požadavek má tři vzájemně se vylučující volby: „Existující skladová položka“ (`#e-exist`, jen v paměti `_exist`; odemkne skladové číslo a 📷, to je pak povinné, „založit jako novou skladovou položku“ je neaktivní), TXT, SERVIS.
 - Volba TXT se v okně požadavku jmenuje „Neskladová položka“ (`#e-txt`, v datech dál `sklad:"TXT"`); skladové číslo nevyžaduje a „založit jako novou skladovou položku“ je u ní aktivní.
+- Volba SERVIS se v okně požadavku jmenuje „Servis-služba“ (v datech dál pole `servis`).
