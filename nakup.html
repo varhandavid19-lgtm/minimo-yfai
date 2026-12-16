@@ -1090,7 +1090,7 @@ function syncDodFrame(){
   }
   h.style.display='block';
 }
-function render(){ renderInner(); syncDodFrame(); takePendingSup(); }
+function render(){ renderInner(); syncDodFrame(); takePendingSup(); spTick(); }
 
 /* „➕ Založit požadavek" z Dodavatelů (Robert, 12/2026): nový požadavek s předvyplněným dodavatelem.
    Údaje se doberou z dosavadních požadavků se stejným číslem dodavatele (nejnovější mají přednost). */
@@ -1209,6 +1209,7 @@ function visibleRows(){
   else if(filters.grp==='todate') r=r.filter(x=>poDateState(x));
   else if(filters.grp==='nodate') r=r.filter(x=>{ const s=poDateState(x); return s&&s.late; });
   else if(filters.grp==='overdue') r=r.filter(isOverdue);
+  else if(filters.grp==='splate') r=r.filter(spLate);
   if(filters.status) r=r.filter(x=>x.status===filters.status);
   if(filters.priorita) r=r.filter(x=>x.priorita===filters.priorita);
   if(filters.ucet) r=r.filter(x=>x.ucet===filters.ucet);
@@ -1338,6 +1339,7 @@ function listView(){
       <button class="stchip grp ${filters.grp==='todate'?'on':''}" data-a="flt-grp" data-v="todate" title="PO odesláno a sloupec Dodání je prázdný"><i style="background:#fff;border:1px solid #c0392b"></i>${T('Doplnit datum dodání')} (${rows.filter(r=>poDateState(r)).length})</button>
       ${(n=>n?`<button class="stchip grp ${filters.grp==='nodate'?'on':''}" data-a="flt-grp" data-v="nodate" style="border-color:#c0392b;color:#c0392b;font-weight:700" title="PO odesláno před více než ${PO_CONFIRM_DAYS} pracovními dny a sloupec Dodání je prázdný"><i style="background:#c0392b"></i>⚠ ${T('Chybí termín dodání')} (${n})</button>`:'')(rows.filter(r=>{ const s=poDateState(r); return s&&s.late; }).length)}
       <button class="stchip grp ${filters.grp==='overdue'?'on':''}" data-a="flt-grp" data-v="overdue" style="border-color:#c0392b;color:#c0392b" title="Požadavky ve stavu PO odesláno, jejichž termín dodání (sloupec Dodání) už uplynul"><i style="background:#f8d2ce;border:1px solid #c0392b"></i>⏰ ${T('Po termínu dodání')} (${rows.filter(isOverdue).length})</button>
+      ${(n=>n||filters.grp==='splate'?`<button class="stchip grp ${filters.grp==='splate'?'on':''}" data-a="flt-grp" data-v="splate" style="border-color:#c0392b;color:#c0392b;font-weight:700" title="Servisy po termínu, u kterých v přílohách není dodací list ani předávací protokol">⚠ Neuzavřené servisy (${n})</button>${filters.grp==='splate'&&n?`<button class="stchip grp" data-a="sp-remind">✉️ Připomenout</button>`:''}`:'')(rows.filter(spLate).length)}
       <span class="lg-sep"></span>
       ${stList().filter(x=>x.k!=='uzavřeno').map(x=>`<button class="stchip ${filters.status===x.k?'on':''}" data-a="flt-status" data-v="${x.k}" title="Filtrovat stav ${esc(x.label||x.k)}"><i style="background:${ROW_TINT[x.k]}"></i>${esc(x.label||x.k)} (${rows.filter(r=>r.status===x.k).length})</button>`).join('')}`}
     </div>
@@ -1400,7 +1402,7 @@ function listView(){
         return `<tr class="${crit?'crit':''} ${manage.on&&mgrSel.has(r._id)?'rowsel':''} ${pickedReq===r._id?'picked':''}" style="--row:${ROW_TINT[r.status]||'#fff'};cursor:pointer" data-a="row-pick" data-v="${r._id}" title="Klikni pro označení, dalším klikem otevřeš detail">
           ${manage.on?`<td class="selcol" data-label="Vybrat" onclick="event.stopPropagation()"><input type="checkbox" data-a="mgr-selrow" data-v="${r._id}" ${mgrSel.has(r._id)?'checked':''}></td>`:''}
           ${tab==='bo'?'':`<td class="selcol aprcol" data-label="Schválit" onclick="event.stopPropagation()" title="${canApr&&!canApproveRow(r)?(r.approvedBy?'Už schválil '+esc(r.approvedBy):'Zamítnutý požadavek nelze schválit'):esc(aprTip)}"><input type="checkbox" data-a="apr-selrow" data-v="${r._id}" ${aprSel.has(r._id)?'checked':''} ${(canApr&&canApproveRow(r))?'':'disabled'}></td>`}
-          <td data-col="status" data-label="Stav">${badge(r.status,STATUSES)}</td>
+          <td data-col="status" data-label="Stav">${badge(r.status,STATUSES)}${spBadge(r)}</td>
           <td data-col="poradove" data-label="Č. požadavku"><b>${esc(r.poradove||'—')}</b></td>
           <td data-col="created" class="hide-mobile" data-label="Vytvořeno">${esc(dateCz(r.created))}</td>
           <td data-col="sklad" class="hide-mobile" data-label="Skladové č.">${r.sklad?esc(r.sklad):'<span class="muted">—</span>'}</td>
@@ -1586,11 +1588,86 @@ async function boAfterDelivery(id){
   try{ await updateDoc(doc(db,'requests',id),patch); Object.assign(r,patch); renderKeepScroll(); offerDeliveryMail(JSON.parse(JSON.stringify(r))); }
   catch(e){ toast('Stav se nepodařilo změnit: '+e.message,'err'); }
 }
+/* ===== SERVIS (SP): uzavírá se nahráním dodacího listu / předávacího protokolu (Robert, 12/2026).
+   Po termínu bez protokolu → okno vystavovateli, štítek v tabulce, filtr „Neuzavřené servisy".
+   Stav → doručeno přepne aplikace u toho, kdo smí stav měnit (pravidla Firestore vystavovateli
+   dovolí jen files+hist): hned po nahrání, jinak při dalším otevření skladníkem/správcem.
+   spClosedAt = už jednou přepnuto, ať se ruční vrácení stavu nepřepisuje. */
+const isSp = r => !!r && !r.bo && /^SP-/.test(String(r.poradove||''));
+const spLate = r => isSp(r) && !['doručeno','zamítnuto','uzavřeno'].includes(r.status) && !boDrawn(r)
+  && /^\d{4}-\d{2}-\d{2}/.test(String(r.datum||'')) && String(r.datum).slice(0,10) < localDay();
+const spDays = r => Math.round((Date.parse(localDay()+'T00:00:00Z')-Date.parse(String(r.datum).slice(0,10)+'T00:00:00Z'))/864e5);
+const spDaysTxt = n => n+' '+(n===1?'den':(n>=2&&n<=4?'dny':'dní'));
+const spBadge = r => spLate(r)?`<div style="margin-top:3px"><span class="badge b-red" style="font-size:9.5px;white-space:normal" title="Termín servisu uplynul a v přílohách není dodací list ani předávací protokol">⚠ Chybí protokol (${spDaysTxt(spDays(r))})</span></div>`:'';
+const spClosing=new Set();
+async function spSweep(){
+  if(!me || !P().edit || isNakupRO()) return;
+  const todo=rows.filter(r=>isSp(r) && !boOf(r) && boDrawn(r) && !r.spClosedAt && !spClosing.has(r._id) && ['schváleno','ve schvalování','odesláno'].includes(r.status));
+  for(const r of todo){
+    spClosing.add(r._id);
+    const patch={status:'doručeno', spClosedAt:today(), receivedDate:r.receivedDate||today(),
+      hist:(r.hist||[]).concat(`${today()} · ${me.name} · stav ${r.status} → doručeno (servis uzavřen předávacím protokolem / dodacím listem)`)};
+    try{
+      await updateDoc(doc(db,'requests',r._id),patch); Object.assign(r,patch);
+      if(editing&&editing._id===r._id) Object.assign(editing,JSON.parse(JSON.stringify(patch)));
+      toast(`Servis ${r.poradove} je uzavřený → doručeno.`,'ok');
+    }catch(e){ console.warn('SP uzavření',r.poradove,e); }
+    spClosing.delete(r._id);
+  }
+}
+let spWarned=false;
+function spTick(){
+  if(!me || !dataReady) return;
+  spSweep();
+  if(spWarned || editing || nakupBlocked() || isNakupRO()) return;
+  const mine=rows.filter(r=>spLate(r) && r.author===me.uid);
+  if(!mine.length) return;
+  spWarned=true;
+  const ov=document.createElement('div');
+  ov.id='sp-warn';
+  ov.style.cssText='position:fixed;inset:0;z-index:5000;background:rgba(15,25,45,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+  ov.innerHTML=`<div style="background:#fff;border-radius:12px;width:min(620px,100%);max-height:85vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.3)">
+    <div style="background:#c0392b;color:#fff;padding:12px 18px;font-weight:700;border-radius:12px 12px 0 0">⚠ ${mine.length===1?'Máte 1 neuzavřený servis':mine.length<5?`Máte ${mine.length} neuzavřené servisy`:`Máte ${mine.length} neuzavřených servisů`}</div>
+    <div style="padding:8px 18px">${mine.map(r=>`<div style="display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #eef1f5">
+      <div style="flex:1"><b>${esc(r.poradove)}</b> &nbsp;${esc(String(r.popis||'').slice(0,90))}<div style="font-size:11.5px;color:#c0392b;margin-top:2px">termín ${esc(dateCz(r.datum))} · po termínu ${spDaysTxt(spDays(r))}</div></div>
+      <button class="btn-primary" data-sp="${esc(r._id)}" style="white-space:nowrap">📎 Nahrát protokol</button></div>`).join('')}</div>
+    <div style="display:flex;gap:12px;align-items:center;padding:6px 18px 16px"><span class="muted" style="flex:1;font-size:12px">Servis uzavřete nahráním předávacího protokolu nebo dodacího listu.</span><button class="btn-ghost" data-sp="">Později</button></div></div>`;
+  ov.addEventListener('click',e=>{
+    const b=e.target.closest('[data-sp]'); if(!b) return;
+    const id=b.dataset.sp; ov.remove(); if(!id) return;
+    const r=rows.find(x=>x._id===id); if(!r) return;
+    editing=JSON.parse(JSON.stringify(r)); tab='pozadavky';
+    modalTab='prilohy'; pendingFiles=[]; recvEdit=false; supEdit=false; uploadBusy=false; errs={}; footMsg='';
+    render();
+    const inp=document.createElement('input'); inp.type='file'; inp.multiple=true;
+    inp.onchange=()=>{ if(inp.files.length) handleFiles(inp.files,'dodaci'); };
+    inp.click();
+  });
+  document.body.appendChild(ov);
+}
+async function spRemind(){
+  const list=rows.filter(spLate).sort((a,b)=>String(a.datum).localeCompare(String(b.datum)));
+  if(!list.length){ toast('Žádný neuzavřený servis po termínu.','ok'); return; }
+  const td=(v,x='')=>`<td style="padding:6px 10px;border:1px solid #dde4ec;${x}">${v}</td>`;
+  const html=`<div style="font-family:Segoe UI,Arial,sans-serif;color:#16233a"><p style="font-size:15px;font-weight:bold;color:#c0392b;margin:0 0 6px">Neuzavřené servisy po termínu (${list.length})</p>
+   <p style="font-size:13px;margin:0 0 10px">U těchto servisů uplynul termín. Prosím o nahrání předávacího protokolu nebo dodacího listu do příloh požadavku.</p>
+   <table cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:13px;min-width:680px">
+   <tr>${['Číslo SP','Popis','Termín','Po termínu','Vystavil'].map(h=>`<th align="left" bgcolor="#1b4b8f" style="background:#1b4b8f;color:#ffffff;padding:7px 10px;font-size:12px;border:1px solid #1b4b8f">${h}</th>`).join('')}</tr>
+   ${list.map(r=>`<tr>${td(`<b>${esc(r.poradove)}</b>`,'white-space:nowrap')}${td(esc(r.popis||''))}${td(esc(dateCz(r.datum)),'white-space:nowrap')}${td(spDaysTxt(spDays(r)),'white-space:nowrap;color:#c0392b')}${td(esc(r.authorName||''),'white-space:nowrap')}</tr>`).join('')}
+   </table></div><p>&nbsp;</p>`;
+  const text=list.map(r=>`${r.poradove} | ${r.popis||''} | termín ${dateCz(r.datum)} | ${r.authorName||''}`).join('\r\n');
+  try{
+    await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([text],{type:'text/plain'})})]);
+  }catch(e){ await info('Tabulku se nepodařilo zkopírovat: '+(e.message||e)); return; }
+  if(!await askYes('Tabulka je zkopírovaná, adresy vystavovatelů se doplní samy.\n\nAž se otevře e-mail, klikněte do textu zprávy a stiskněte Ctrl+V.',{title:'Připomenout servisy',ok:'✉️ Otevřít e-mail'})) return;
+  const to=[...new Set(list.map(r=>String(r.authorEmail||'').trim()).filter(Boolean))].join(';');
+  const a=document.createElement('a'); a.href='mailto:'+to+'?subject='+encodeURIComponent('Neuzavřené servisy po termínu – chybí předávací protokol'); a.click();
+}
 async function handleFiles(fileList,cat){
   const id=editing&&editing._id;
   if(cat==='po'&&id&&boOf(editing)){ toast('Požadavek čerpá z BO, PO se k němu nevkládá.','err'); return; }
   await handleFilesBase(fileList,cat);
-  if(id&&cat==='dodaci') await boAfterDelivery(id);
+  if(id&&cat==='dodaci'){ await boAfterDelivery(id); await spSweep(); renderKeepScroll(); }
 }
 /* Buňky navíc v seznamu BO: zůstatky. */
 function boCells(r){
@@ -2037,7 +2114,7 @@ function renderAttachments(r,isNew,attCan){
         .map(x=>`<div class="attrow" draggable="true" data-dl="${x.i}"><a class="attlink" href="${esc(x.f.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Otevřít ${esc(x.f.name)}">📄 ${esc(x.f.name)}</a><span class="attmeta">${x.f.size?esc(fmtSize(x.f.size)):''}${x.f.by?' · '+esc(x.f.by):''}${(()=>{ if(!x.f.shared) return ''; const n=rows.filter(q=>q._id!==r._id&&(q.files||[]).some(g=>g.path===x.f.path)).length; return n?` · <b title="Stejný soubor je připojený i k dalším požadavkům">🔗 sdíleno s ${n}</b>`:''; })()}</span><button class="att-dl" data-a="dl-file" data-v="${x.i}" title="Stáhnout">⬇</button>${attCan?`<button class="att-del" data-a="del-file" data-v="${x.i}" title="Smazat">✕</button>`:''}</div>`).join('');
     }
     return `<div class="attcat">
-      <div class="attcat-h">${esc(c.key==='dodaci'&&boOf(r)?'Dodací list / předávací protokol':c.label)}${(c.key==='nabidka' && !isNew && attCan && P().edit && isRecv2(r) && (r.files||[]).some(f=>f.cat==='nabidka'))?`<button type="button" class="att-read" data-a="offer-read" title="Přečte číslo nabídky z nahrané nabídky a doplní ho do pole NABÍDKA">🔎 Načti číslo</button>`:''}${attCan?`<label class="att-add">+ soubor<input type="file" data-a="upload-file" data-v="${c.key}" accept="${ATT_ACCEPT}" multiple hidden></label>`:''}</div>
+      <div class="attcat-h">${esc(c.key==='dodaci'&&(boOf(r)||isSp(r))?'Dodací list / předávací protokol':c.label)}${(c.key==='nabidka' && !isNew && attCan && P().edit && isRecv2(r) && (r.files||[]).some(f=>f.cat==='nabidka'))?`<button type="button" class="att-read" data-a="offer-read" title="Přečte číslo nabídky z nahrané nabídky a doplní ho do pole NABÍDKA">🔎 Načti číslo</button>`:''}${attCan?`<label class="att-add">+ soubor<input type="file" data-a="upload-file" data-v="${c.key}" accept="${ATT_ACCEPT}" multiple hidden></label>`:''}</div>
       <div class="attdrop ${attCan?'':'ro'}" data-cat="${c.key}">${items||`<div class="attempty">${attCan?'Přetáhni sem soubor nebo „+ soubor".':'Žádné soubory.'}</div>`}</div>
     </div>`;
   }).join('');
@@ -3858,6 +3935,7 @@ async function act(a,v,el,ev){
 
     /* --- Správa požadavků (hromadné doplňování; jen skladník/admin) --- */
     case 'ana-po-mail': anaPoMail(); return;
+    case 'sp-remind': spRemind(); return;
     case 'pp-manage': if(!P().edit)return; await info('Správa PP se teprve připravuje.',{title:'Správa PP'}); return;
     case 'toggle-manage': if(!P().edit)return; manage.on=!manage.on; if(!manage.on) mgrSel.clear(); break;
     /* --- Hromadné schválení (Approver / Warehouse Admin / Super Admin) --- */
