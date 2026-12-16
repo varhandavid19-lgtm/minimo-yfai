@@ -58,7 +58,7 @@
   /* nový požadavek: skladové číslo v řádku volby „Existující skladová položka“ */
   .inline:has(#e-exist):has(#e-sklad)>#e-sklad{flex:none;width:140px;align-self:flex-end}
   .inline:has(#e-exist):has(#e-sklad)>.iconbtn{align-self:flex-end}
-  .f:has(#e-exist):has(#e-sklad)>label{position:relative;top:74px;z-index:1;width:max-content}
+  .f:has(#e-exist):has(#e-sklad)>label{visibility:hidden}   /* nápis je přímo v poli */
   .needpick-msg{background:#fff6e0;border:1px solid #f0d58a;color:#7a5b00;border-radius:8px;padding:9px 12px;margin:10px 0;font-size:13px;font-weight:600}
   .modalbody.needpick .form>.f:not(:first-child),.modalbody.needpick .form>.stockbox,.modalbody.needpick .form~*{opacity:.45;pointer-events:none}
   .btn-ghost.btn-grey{background:#f1f3f6;color:#6b7688;border-color:#d5dae2}
@@ -1843,7 +1843,7 @@ function modalView(){
   const body = ed ? `
       ${r.bo?'':`<div class="f ${r.servis?'':'span2'} ${errs.sklad?'invalid':''}">${r.servis?'<input type="hidden" id="e-typ" value="Nový požadavek">':`<label>${lab('sklad')}</label>`}
         <div class="inline">
-          ${r.servis?'':`<input id="e-sklad" value="${esc(r.sklad)}" placeholder="SKL-…" ${isTxt||(isNew&&!exOn)?'disabled':''}>
+          ${r.servis?'':`<input id="e-sklad" value="${esc(r.sklad)}" placeholder="${isNew?'Skladové číslo':'SKL-…'}" ${isTxt||(isNew&&!exOn)?'disabled':''}>
           <button type="button" class="iconbtn" data-a="qr-open" title="Naskenovat QR / čárový kód" ${isNew&&!exOn?'disabled':''}>📷</button>`}
           <div class="chkcol"><label class="txtchk" title="Položka nemá skladové číslo"><input type="checkbox" id="e-txt" ${isTxt?'checked':''}>Neskladová položka</label><label class="txtchk"><input type="checkbox" id="e-servis" ${r.servis?'checked':''}>Servis-služba</label>${isNew?`<label class="txtchk" title="Položka už má skladové číslo"><input type="checkbox" id="e-exist" ${exOn?'checked':''}>Existující skladová položka</label>`:''}</div>
         </div>${errs.sklad?`<span class="err">${esc(errs.sklad)}</span>`:''}</div>`}
