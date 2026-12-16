@@ -53,6 +53,8 @@
   .spacer{margin-left:auto;display:flex;gap:8px}
   .btn-primary{background:var(--navy-2);color:#fff}
   .btn-ghost{background:#fff;border:1px solid var(--line);color:#41506b}
+  .needpick-msg{background:#fff6e0;border:1px solid #f0d58a;color:#7a5b00;border-radius:8px;padding:9px 12px;margin:10px 0;font-size:13px;font-weight:600}
+  .modalbody.needpick .form>.f:not(:first-child),.modalbody.needpick .form>.stockbox,.modalbody.needpick .form~*{opacity:.45;pointer-events:none}
   .btn-ghost.btn-grey{background:#f1f3f6;color:#6b7688;border-color:#d5dae2}
   .btn-danger{background:#c0392b;color:#fff}
   .btn-ok{background:#1f9254;color:#fff}
@@ -2420,6 +2422,7 @@ function validate(){
     if(empty(editing[f.id])) errs[f.id]='Povinné pole';
   });
   if(empty(editing.duvod))errs.duvod='Povinné pole';
+  if(!editing._id && !editing.bo && !editing.servis && !String(editing.sklad||'').trim()) errs.sklad='Napiš skladové číslo, nebo zaškrtni TXT či SERVIS';
   if(editing.servis && !editing.bo && !(Number(editing.cena)>0)) errs.cena='Povinné pole';   // u servisu je cena povinná
   // u servisu je povinný i termín (kromě případu, kdy ho uživatel po vložení PO nesmí měnit)
   if(editing.servis && !editing.bo && !editing.datum && (P().edit || !((editing.files||[]).some(x=>x.cat==='po') || (!editing._id && pendingFiles.some(p=>p.cat==='po'))))) errs.datum='Povinné pole';
@@ -3567,6 +3570,23 @@ async function saveRowDatum(id,el){
   catch(e){ el.value=old; toast('Uložení selhalo: '+e.message,'err'); }
   delete rowDatumBusy[id];
 }
+/* Nový požadavek: dokud se nerozhodne skladové číslo / TXT / SERVIS, je zbytek okna neaktivní. */
+function applyPickLock(){
+  if(!editing||editing._id||editing.bo) return;
+  const b=document.querySelector('.modal .modalbody'), tx=document.getElementById('e-txt'), sv=document.getElementById('e-servis'), sk=document.getElementById('e-sklad');
+  if(!b||!tx||!sv) return;
+  const ok=tx.checked||sv.checked||!!(sk&&sk.value.trim());
+  b.classList.toggle('needpick',!ok);
+  let msg=document.getElementById('needpick-msg');
+  if(ok){ if(msg) msg.remove(); }
+  else if(!msg){ msg=document.createElement('div'); msg.id='needpick-msg'; msg.className='needpick-msg'; msg.textContent='Nejdřív vyber: napiš skladové číslo, nebo zaškrtni TXT či SERVIS. Potom půjde požadavek vyplnit.'; b.querySelector('.form')?.before(msg); }
+  [...b.querySelectorAll('input,select,textarea,button'),...document.querySelectorAll('.modal .foot [data-a="save"]')].forEach(el=>{
+    if(['e-sklad','e-txt','e-servis'].includes(el.id)||el.dataset.a==='qr-open') return;
+    if(!ok){ if(!el.disabled){ el.disabled=true; el.dataset.lk='1'; } }
+    else if(el.dataset.lk){ el.disabled=false; delete el.dataset.lk; }
+  });
+  if(sk&&!sk.dataset.pick){ sk.dataset.pick='1'; sk.addEventListener('input',applyPickLock); }
+}
 function bind(){
   const ov=document.querySelector('.overlay[data-a="close-bg"]');
   if(ov) ov.addEventListener('mousedown',e=>{ downOnOverlay=(e.target===ov); });
@@ -3611,6 +3631,7 @@ function bind(){
   if(ns)ns.onchange=()=>{ if(ns.checked&&sv) sv.checked=false; collect(); renderKeepScroll(); };
   if(sv)sv.onchange=()=>{ if(sv.checked&&ns) ns.checked=false; const t=document.getElementById('e-txt'); if(sv.checked&&t) t.checked=false; const n=document.getElementById('e-notify'); if(!sv.checked&&n&&n.value===(editing._id?editing.authorEmail:me.email)) n.value=''; collect(); renderKeepScroll(); };
   const lp=document.getElementById('lg-pass');if(lp)lp.onkeydown=e=>{if(e.key==='Enter')act('login');};
+  applyPickLock();
   if(qrOpen) startQr();
   syncTopScroll();
   bindAttachDnD();
