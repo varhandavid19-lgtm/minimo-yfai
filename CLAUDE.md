@@ -935,3 +935,4 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - Volba TXT se v okně požadavku jmenuje „Neskladová položka“ (`#e-txt`, v datech dál `sklad:"TXT"`); skladové číslo nevyžaduje a „založit jako novou skladovou položku“ je u ní aktivní.
 - Volba SERVIS se v okně požadavku jmenuje „Servis-služba“ (v datech dál pole `servis`).
 - „+ Import požadavků“: každý řádek má povinný sloupec „Typ položky“ (`volba`: nesklad / servis / exist, jde doplnit i hromadně). nesklad → `sklad:"TXT"`, jde zaškrtnout nová skladová položka; exist → povinné skladové číslo; servis → číslo SP, povinná cena, dodavatel, datum (ne v minulosti), uloží se 1 ks s celkovou cenou.
+- Analytika → „PO ve schvalování — priorita vysoká a kritická“ (`anaPoView`, Robert, 12/2026): číslo, popis, Req., porovnání se stavem před 7 dny (dopočet z `hist` v `anaStatusAt`), tlačítko „✉️ Odeslat e-mailem“ otevře `mailto:` bez adresáta, odesílá se ručně.

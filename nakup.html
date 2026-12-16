@@ -2095,6 +2095,74 @@ function anaSupplierView(){
     :'<p class="muted">Zatím tu není žádný požadavek v těchto stavech.</p>'}
   `);
 }
+/* Analytika: PO ve schvalování s prioritou vysoká a kritická + porovnání se stavem před 7 dny.
+   Stav v minulosti se dopočítává z historie požadavku; priorita se bere dnešní. */
+function anaStatusAt(r,D){
+  if(String(r.created||'').slice(0,10)>D) return null;
+  const KEYS=[['PO ve schvalování','ve schvalování'],['PO odesláno','odesláno'],['ve schvalování','ve schvalování'],['odesláno','odesláno'],['doručeno','doručeno'],['schváleno','schváleno'],['poptáno','poptáno'],['zamítnuto','zamítnuto'],['uzavřeno','uzavřeno'],['nový','nový']];
+  let s='nový', any=false, after=false, from='';
+  for(const h of (r.hist||[])){
+    const p=String(h).split(' · '); if(p.length<3) continue;
+    const t=p.slice(2).join(' · ');
+    let to='';
+    const m=/(?:stav\b[^→,]*|přijato kompletně[^→]*)→\s*/.exec(t);
+    if(m){ const k=KEYS.find(x=>t.slice(m.index+m[0].length).startsWith(x[0])); if(k) to=k[1]; }
+    else if(/^automaticky schváleno/.test(t)) to='schváleno';
+    else if(/^schválil požadavek/.test(t)) to='?schváleno';
+    else if(/^zamítl požadavek/.test(t)) to='zamítnuto';
+    if(!to) continue;
+    if(p[0]>D){
+      if(!after){ after=true; const f=/^stav (.+?) →/.exec(t); if(f){ const k=KEYS.find(x=>x[0]===f[1]); if(k) from=k[1]; } }
+      continue;
+    }
+    any=true;
+    if(to==='?schváleno'){ if(['nový','poptáno','ve schvalování'].includes(s)) s='schváleno'; }
+    else s=to;
+  }
+  if(from) return from;
+  if(!any && !after) return r.status;
+  return s;
+}
+function anaPoData(){
+  const D=new Date(Date.parse(localDay()+'T00:00:00Z')-7*864e5).toISOString().slice(0,10);
+  const base=rows.filter(r=>!r.bo && (r.priorita==='vysoká'||r.priorita==='kritická'));
+  const byAge=(a,b)=>String(a.created||'').localeCompare(String(b.created||''));
+  const now=base.filter(r=>r.status==='ve schvalování').sort(byAge);
+  const prev=base.filter(r=>anaStatusAt(r,D)==='ve schvalování').sort(byAge);
+  return {D,now,prev,added:now.filter(r=>!prev.includes(r)),gone:prev.filter(r=>!now.includes(r))};
+}
+const anaDiff=n=>n>0?'+'+n:n<0?'−'+(-n):'beze změny';
+function anaPoView(){
+  const {D,now,prev,added,gone}=anaPoData();
+  const tbl=(list,last)=>`<div class="tblwrap"><table><thead><tr><th class="no-sort">Číslo NP / SP</th><th class="no-sort">Popis</th><th class="no-sort">Req.</th>${last?`<th class="no-sort">${last}</th>`:''}</tr></thead><tbody>${list.map(r=>`<tr><td style="white-space:nowrap"><b>${esc(r.poradove)}</b></td><td style="white-space:normal">${esc(r.popis||'')}</td><td style="white-space:nowrap">${esc(r.reqNo||'—')}</td>${last?`<td>${esc(statusLabel(r.status))}</td>`:''}</tr>`).join('')}</tbody></table></div>`;
+  return anaPanel('po-schval',`PO ve schvalování — priorita vysoká a kritická <span class="right">${now.length}</span>`,`
+    <p style="font-size:15px;margin:0 0 4px">Dnes <b>${now.length}</b> · před týdnem (${esc(dateCz(D))}) <b>${prev.length}</b> · změna <b>${anaDiff(now.length-prev.length)}</b></p>
+    <p style="margin:0 0 10px">Přibylo <b>${added.length}</b> · ubylo <b>${gone.length}</b></p>
+    <p style="margin:0 0 12px"><button class="btn-primary" data-a="ana-po-mail">✉️ Odeslat e-mailem</button></p>
+    ${now.length?tbl(now):'<p class="muted">Teď tu žádný takový požadavek není.</p>'}
+    ${added.length?`<h3 style="margin:16px 0 6px;font-size:13px;color:#b7791f">Přibylo od minulého týdne (${added.length})</h3>${tbl(added)}`:''}
+    ${gone.length?`<h3 style="margin:16px 0 6px;font-size:13px;color:#1f9254">Ubylo od minulého týdne (${gone.length})</h3>${tbl(gone,'Stav dnes')}`:''}
+    <p class="muted" style="margin:12px 0 0;font-size:11.5px">Stav před týdnem se dopočítává z historie požadavků, priorita se bere dnešní.</p>`);
+}
+function anaPoMail(){
+  const {D,now,prev,added,gone}=anaPoData();
+  const line=(r,n)=>`${r.poradove} | ${String(r.popis||'').replace(/\s+/g,' ').slice(0,n)} | ${r.reqNo||'bez Req.'}`;
+  const nos=l=>l.length?' ('+l.map(r=>r.poradove).join(', ')+')':'';
+  const make=n=>[`PO ve schvalování, priorita vysoká a kritická, k ${dateCz(localDay())}`,'',
+    `Dnes: ${now.length} | před týdnem (${dateCz(D)}): ${prev.length} | změna: ${anaDiff(now.length-prev.length)}`,
+    `Přibylo: ${added.length}${nos(added)}`,`Ubylo: ${gone.length}${nos(gone)}`,'',
+    'Číslo | Popis | Req.',...now.map(r=>line(r,n))].join('\r\n');
+  const head='mailto:?subject='+encodeURIComponent('PO ve schvalování – priorita vysoká a kritická')+'&body=';
+  let url='';
+  for(const n of [70,45,28]){ url=head+encodeURIComponent(make(n)); if(url.length<=1950) break; }
+  if(url.length>1950){
+    navigator.clipboard.writeText(make(140)).then(
+      ()=>toast('Seznam je dlouhý, je zkopírovaný — v e-mailu ho vložte přes Ctrl+V.','ok'),
+      ()=>toast('Seznam je na e-mail moc dlouhý a nepodařilo se ho zkopírovat.','err'));
+    url=head;
+  }
+  const a=document.createElement('a'); a.href=url; a.click();
+}
 function anaView(){
   const ev=anaEvents(), lab=statusLabel(ana.st);
   const reqs=new Set(ev.map(e=>e.id));
@@ -2107,6 +2175,7 @@ function anaView(){
   const days=[...byDay.entries()].map(([k,v])=>[k,v.size]).sort((a,b)=>b[0].localeCompare(a[0]));
   const LIM=300;
   return `
+  ${anaPoView()}
   ${anaPanel('stav','Změny stavu za období',`
   <p class="muted" style="margin:0 0 10px">Počítá se podle záznamů v historii požadavků (kdo a kdy stav přepnul). Změny, které se do historie nezapsaly, tady nejsou.</p>
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
@@ -3766,6 +3835,7 @@ async function act(a,v,el,ev){
     case 'flt-status': filters.status=(filters.status===v?'':v); filters.grp=''; break;
 
     /* --- Správa požadavků (hromadné doplňování; jen skladník/admin) --- */
+    case 'ana-po-mail': anaPoMail(); return;
     case 'pp-manage': if(!P().edit)return; await info('Správa PP se teprve připravuje.',{title:'Správa PP'}); return;
     case 'toggle-manage': if(!P().edit)return; manage.on=!manage.on; if(!manage.on) mgrSel.clear(); break;
     /* --- Hromadné schválení (Approver / Warehouse Admin / Super Admin) --- */
