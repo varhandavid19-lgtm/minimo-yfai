@@ -931,3 +931,4 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - Sloupec Objednávka v tabulce ukazuje i N-code a F-code (u BO); filtr sloupce Objednávka v nich hledá.
 - BO dodavatele „Lama agency s.r.o.“ (`BO_FEE_SUP`, `BO_FEE_PCT`=5): k ceně každého přiřazeného požadavku (bez DPH) se přičítá 5 %, vidět jako řádek „příplatek“ pod požadavkem v kartě Čerpání a odečítá se z budgetu (`boRate`, `boFee`, `boCost`). Platí i při kontrole překročení budgetu; doprava se nenavyšuje.
 - Okno nového požadavku (ne BO): dokud není napsané skladové číslo nebo zaškrtnuté TXT či SERVIS, jsou ostatní pole, přílohy a tlačítko Založit neaktivní (`applyPickLock`, kontrola i ve `validate`).
+- Nový požadavek má tři vzájemně se vylučující volby: „Existující skladová položka“ (`#e-exist`, jen v paměti `_exist`; odemkne skladové číslo a 📷, to je pak povinné, „založit jako novou skladovou položku“ je neaktivní), TXT, SERVIS.

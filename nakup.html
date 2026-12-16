@@ -1830,15 +1830,16 @@ function modalView(){
   // našeptávač: potvrzené názvy dodavatelů (z boxu Dodavatel); dokud žádné nejsou, všechny použité
   const confSup=confirmedSuppliers();
   const dodavatele=confSup.length ? confSup : [...new Set(rows.map(x=>x.dodavatel).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'cs'));
-  const stockOn=!!r.newStock && !r.servis;
+  const exOn = isNew && !r.bo && !r.servis && r.sklad!=='TXT' && (r._exist===undefined ? (!!r.sklad && !r.newStock) : !!r._exist);   // volba „Existující skladová položka“
+  const stockOn=!!r.newStock && !r.servis && !exOn;
   const isTxt = r.sklad==='TXT' && !r.servis;   // starší záznam s oběma se ukáže jako SERVIS
   const statusLocked = !P().edit;   // stav mění jen sklad/admin; ostatní (i autor u „nový") vidí jen náhled stavu
   const body = ed ? `
       ${r.bo?'':`<div class="f ${r.servis?'':'span2'} ${errs.sklad?'invalid':''}">${r.servis?'<input type="hidden" id="e-typ" value="Nový požadavek">':`<label>${lab('sklad')}</label>`}
         <div class="inline">
-          ${r.servis?'':`<input id="e-sklad" value="${esc(r.sklad)}" placeholder="SKL-… (nebo TXT)" ${isTxt?'disabled':''}>
-          <button type="button" class="iconbtn" data-a="qr-open" title="Naskenovat QR / čárový kód">📷</button>`}
-          <div class="chkcol"><label class="txtchk" title="Položka nemá skladové číslo"><input type="checkbox" id="e-txt" ${isTxt?'checked':''}>TXT</label><label class="txtchk"><input type="checkbox" id="e-servis" ${r.servis?'checked':''}>SERVIS</label></div>
+          ${r.servis?'':`<input id="e-sklad" value="${esc(r.sklad)}" placeholder="SKL-… (nebo TXT)" ${isTxt||(isNew&&!exOn)?'disabled':''}>
+          <button type="button" class="iconbtn" data-a="qr-open" title="Naskenovat QR / čárový kód" ${isNew&&!exOn?'disabled':''}>📷</button>`}
+          <div class="chkcol">${isNew?`<label class="txtchk" title="Položka už má skladové číslo"><input type="checkbox" id="e-exist" ${exOn?'checked':''}>Existující skladová položka</label>`:''}<label class="txtchk" title="Položka nemá skladové číslo"><input type="checkbox" id="e-txt" ${isTxt?'checked':''}>TXT</label><label class="txtchk"><input type="checkbox" id="e-servis" ${r.servis?'checked':''}>SERVIS</label></div>
         </div>${errs.sklad?`<span class="err">${esc(errs.sklad)}</span>`:''}</div>`}
       ${statusLocked
         ? `<div class="f span2"><label>Stav schvalování</label><div class="ro">${esc(isNew?'nový':statusLabel(r.status||'nový'))}</div><div id="auto-hint" class="autohint grey">${isNew?'Nový požadavek se vždy založí ve stavu „nový". Stav pak mění ručně jen sklad nebo admin.':'Stav mění ručně jen sklad nebo admin — doplnění ceny stav automaticky nezmění.'}</div></div>`
@@ -1861,7 +1862,7 @@ function modalView(){
       ${r.bo?'':wrap('stroj',machineSelect(r))}
       ${(!r.bo&&!isNew)?boField(r):''}
       ${wrapL('datum','Předpokládané datum dodání',`<input id="e-datum" type="date" value="${esc(r.datum)}" ${r.servis?`min="${localDay()}"`:''} ${datumLock?'disabled title="Po vložení PO může termín dodání měnit jen skladník nebo administrátor."':''}>${datumLock?'<span class="muted" style="font-size:11px">Po vložení PO mění jen skladník nebo administrátor.</span>':''}`,'',!!r.servis)}
-      ${r.bo||r.servis?'':`<div class="stockbox"><input type="checkbox" id="e-newstock" ${stockOn?'checked':''}><label for="e-newstock">Založit jako novou skladovou položku?</label></div>`}
+      ${r.bo||r.servis?'':`<div class="stockbox" ${exOn?'style="opacity:.45" title="U existující skladové položky se nová nezakládá"':''}><input type="checkbox" id="e-newstock" ${stockOn?'checked':''} ${exOn?'disabled':''}><label for="e-newstock">Založit jako novou skladovou položku?</label></div>`}
       ${stockOn?`${wrap('min',`<input id="e-min" type="number" min="0" step="1" value="${esc(r.min)}">`,'span2')}
       ${wrap('max',`<input id="e-max" type="number" min="0" step="1" value="${esc(r.max)}">`,'span2')}`:''}
       ${wrap('url',`<input id="e-url" value="${esc(r.url)}" placeholder="https://…">`,'span2')}
@@ -2385,6 +2386,7 @@ function collect(){
   const ns=document.getElementById('e-newstock'); if(ns) editing.newStock=ns.checked;
   const sv=document.getElementById('e-servis'); if(sv) editing.servis=sv.checked;
   if(editing.servis) editing.sklad='';   // servis nemá skladové číslo (ani TXT)
+  const ex=document.getElementById('e-exist'); if(ex){ editing._exist=ex.checked; if(ex.checked) editing.newStock=false; }
   if(editing.servis) editing.newStock=false;   // u servisu se skladová položka nezakládá
   if(editing.servis){ editing.mnozstvi=1; editing.jednotka='ks'; }   // servis nemá množství – cena je celková
   // editace sekce Příjem/sklad (jen pokud jsou její pole na stránce)
@@ -2422,7 +2424,7 @@ function validate(){
     if(empty(editing[f.id])) errs[f.id]='Povinné pole';
   });
   if(empty(editing.duvod))errs.duvod='Povinné pole';
-  if(!editing._id && !editing.bo && !editing.servis && !String(editing.sklad||'').trim()) errs.sklad='Napiš skladové číslo, nebo zaškrtni TXT či SERVIS';
+  if(!editing._id && !editing.bo && !editing.servis && !String(editing.sklad||'').trim()) errs.sklad='Vyber Existující skladová položka (a napiš číslo), TXT, nebo SERVIS';
   if(editing.servis && !editing.bo && !(Number(editing.cena)>0)) errs.cena='Povinné pole';   // u servisu je cena povinná
   // u servisu je povinný i termín (kromě případu, kdy ho uživatel po vložení PO nesmí měnit)
   if(editing.servis && !editing.bo && !editing.datum && (P().edit || !((editing.files||[]).some(x=>x.cat==='po') || (!editing._id && pendingFiles.some(p=>p.cat==='po'))))) errs.datum='Povinné pole';
@@ -3488,7 +3490,7 @@ async function createRequest(){
   });
   // Nově založený požadavek je VŽDY ve stavu „nový" — nezáleží na ceně ani ostatních polích.
   // Do „ve schvalování" ho posune až sklad/schvalovatel (nebo se cena doplní později u existujícího požadavku).
-  delete rec._id; delete rec.files;
+  delete rec._id; delete rec.files; delete rec._exist;
   if(rec._preSup!==undefined){   // dodavatel z Dodavatelů: když ho uživatel přepsal, jeho údaje se neuloží
     if(supNorm(rec.dodavatel)!==supNorm(canonSupplier(rec._preSup))) ['supplierNo','supplierIco','supplierDue','supplierEmail'].forEach(k=>delete rec[k]);
     delete rec._preSup;
@@ -3578,10 +3580,12 @@ function applyPickLock(){
   const ok=tx.checked||sv.checked||!!(sk&&sk.value.trim());
   b.classList.toggle('needpick',!ok);
   let msg=document.getElementById('needpick-msg');
+  const ex=document.getElementById('e-exist'), txt=ex&&ex.checked?'Napiš nebo naskenuj skladové číslo položky. Potom půjde požadavek vyplnit.':'Nejdřív vyber: Existující skladová položka, TXT, nebo SERVIS. Potom půjde požadavek vyplnit.';
+  if(msg) msg.textContent=txt;
   if(ok){ if(msg) msg.remove(); }
-  else if(!msg){ msg=document.createElement('div'); msg.id='needpick-msg'; msg.className='needpick-msg'; msg.textContent='Nejdřív vyber: napiš skladové číslo, nebo zaškrtni TXT či SERVIS. Potom půjde požadavek vyplnit.'; b.querySelector('.form')?.before(msg); }
+  else if(!msg){ msg=document.createElement('div'); msg.id='needpick-msg'; msg.className='needpick-msg'; msg.className='needpick-msg'; msg.textContent=txt; b.querySelector('.form')?.before(msg); }
   [...b.querySelectorAll('input,select,textarea,button'),...document.querySelectorAll('.modal .foot [data-a="save"]')].forEach(el=>{
-    if(['e-sklad','e-txt','e-servis'].includes(el.id)||el.dataset.a==='qr-open') return;
+    if(['e-sklad','e-exist','e-txt','e-servis'].includes(el.id)||el.dataset.a==='qr-open') return;
     if(!ok){ if(!el.disabled){ el.disabled=true; el.dataset.lk='1'; } }
     else if(el.dataset.lk){ el.disabled=false; delete el.dataset.lk; }
   });
@@ -3619,7 +3623,8 @@ function bind(){
   const m=document.getElementById('f-mine');if(m)m.onchange=()=>{filters.mine=m.checked;render();};
   ['e-cena','e-mnozstvi'].forEach(id=>{const el=document.getElementById(id);if(el){el.oninput=recalc;el.onchange=recalc;}});
   const mena=document.getElementById('e-mena');if(mena)mena.onchange=()=>{collect();renderKeepScroll();};  // změna měny překreslí (přepočet EUR)
-  const tx=document.getElementById('e-txt');if(tx)tx.onchange=()=>{const s=document.getElementById('e-servis'); if(tx.checked&&s) s.checked=false; collect();editing.sklad=tx.checked?'TXT':(editing.sklad==='TXT'?'':editing.sklad);renderKeepScroll();};
+  {const ex=document.getElementById('e-exist');if(ex)ex.onchange=()=>{ if(ex.checked) ['e-txt','e-servis'].forEach(i=>{const c=document.getElementById(i);if(c)c.checked=false;}); collect(); if(!ex.checked||editing.sklad==='TXT') editing.sklad=''; renderKeepScroll(); if(ex.checked) document.getElementById('e-sklad')?.focus(); };}
+  const tx=document.getElementById('e-txt');if(tx)tx.onchange=()=>{const s=document.getElementById('e-servis'); if(tx.checked&&s) s.checked=false; const x=document.getElementById('e-exist'); if(tx.checked&&x) x.checked=false; collect();editing.sklad=tx.checked?'TXT':(editing.sklad==='TXT'?'':editing.sklad);renderKeepScroll();};
   document.querySelectorAll('[data-draft]').forEach(el=>{const h=()=>{drafts[el.dataset.draft]=el.value;};el.oninput=h;el.onchange=h;});
   // políčka panelu Správa požadavků — drží se ve stavu, aby přežila překreslení (živá data z Firestore)
   document.querySelectorAll('[data-mg]').forEach(el=>{const h=()=>{mgr[el.dataset.mg]=el.value;};el.oninput=h;el.onchange=h;});
@@ -3629,7 +3634,7 @@ function bind(){
   // SERVIS se vylučuje s „TXT“ i s „Novou skladovou položkou“: zaškrtnutí jednoho odškrtne druhé
   const ns=document.getElementById('e-newstock'), sv=document.getElementById('e-servis');
   if(ns)ns.onchange=()=>{ if(ns.checked&&sv) sv.checked=false; collect(); renderKeepScroll(); };
-  if(sv)sv.onchange=()=>{ if(sv.checked&&ns) ns.checked=false; const t=document.getElementById('e-txt'); if(sv.checked&&t) t.checked=false; const n=document.getElementById('e-notify'); if(!sv.checked&&n&&n.value===(editing._id?editing.authorEmail:me.email)) n.value=''; collect(); renderKeepScroll(); };
+  if(sv)sv.onchange=()=>{ if(sv.checked&&ns) ns.checked=false; const t=document.getElementById('e-txt'); if(sv.checked&&t) t.checked=false; const x=document.getElementById('e-exist'); if(sv.checked&&x) x.checked=false; const n=document.getElementById('e-notify'); if(!sv.checked&&n&&n.value===(editing._id?editing.authorEmail:me.email)) n.value=''; collect(); renderKeepScroll(); };
   const lp=document.getElementById('lg-pass');if(lp)lp.onkeydown=e=>{if(e.key==='Enter')act('login');};
   applyPickLock();
   if(qrOpen) startQr();
