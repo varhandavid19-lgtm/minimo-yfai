@@ -1598,7 +1598,7 @@ const spLate = r => isSp(r) && !['doručeno','zamítnuto','uzavřeno'].includes(
   && /^\d{4}-\d{2}-\d{2}/.test(String(r.datum||'')) && String(r.datum).slice(0,10) < localDay();
 const spDays = r => Math.round((Date.parse(localDay()+'T00:00:00Z')-Date.parse(String(r.datum).slice(0,10)+'T00:00:00Z'))/864e5);
 const spDaysTxt = n => n+' '+(n===1?'den':(n>=2&&n<=4?'dny':'dní'));
-const spBadge = r => spLate(r)?`<div style="margin-top:3px"><span class="badge b-red" style="font-size:9.5px;white-space:normal" title="Termín servisu uplynul a v přílohách není dodací list ani předávací protokol">⚠ Chybí protokol (${spDaysTxt(spDays(r))})</span></div>`:'';
+const spBadge = r => isSp(r) && !r.datum && !['doručeno','zamítnuto','uzavřeno'].includes(r.status) && !boDrawn(r) ? '<div style="margin-top:3px"><span class="badge b-red" style="font-size:9.5px;white-space:normal" title="Servis musí mít předpokládané datum dodání">⚠ Chybí datum</span></div>' : spLate(r)?`<div style="margin-top:3px"><span class="badge b-red" style="font-size:9.5px;white-space:normal" title="Termín servisu uplynul a v přílohách není dodací list ani předávací protokol">⚠ Chybí protokol (${spDaysTxt(spDays(r))})</span></div>`:'';
 const spClosing=new Set();
 async function spSweep(){
   if(!me || !P().edit || isNakupRO()) return;
@@ -1769,6 +1769,7 @@ async function mgrApply(receiveComplete){
   const sel=rows.filter(r=>mgrSel.has(r._id));
   if(!sel.length){ toast('Nejdřív zaškrtni aspoň jeden požadavek.','err'); return; }
   if(!receiveComplete && (mgr.status==='ve schvalování'||String(mgr.orderNo||'').trim()) && sel.some(boOf)){ toast('Mezi vybranými jsou požadavky čerpající z BO, ty vlastní PO nemají.','err'); return; }
+  if(!receiveComplete && mgr.datum!=='' && mgr.datum<localDay() && sel.some(r=>isSp(r) && r.datum!==mgr.datum)){ toast('Mezi vybranými jsou servisy (SP), u těch nesmí být termín v minulosti.','err'); return; }
   if(!receiveComplete){
     const anyField = mgr.reqNo!==''||mgr.rfqNo!==''||mgr.orderNo!==''||mgr.dssiItem!==''||mgr.recvQty!==''||mgr.recvDate!==''||mgr.docType!==''||mgr.docNo!==''||mgr.comment!==''||mgr.status!==''||mgr.offerNo!==''||mgr.qadOrder!==''||mgr.dlNo!==''||mgr.datum!==''||!!mgrFiles.po||!!mgrFiles.nabidka;
     if(!anyField){ toast('Vyplň aspoň jedno políčko, které se má změnit.','err'); return; }
@@ -1907,7 +1908,7 @@ const respEmail = r => r.notifyEmail || (r.servis ? (r._id ? r.authorEmail : me.
 function modalView(){
   const r=editing, isNew=!r._id, ed=canEditRow(isNew, r);
   // po vložení PO mění termín dodání jen skladník a výše (P().edit)
-  const datumLock=!P().edit && ((r.files||[]).some(f=>f.cat==='po') || (isNew && pendingFiles.some(p=>p.cat==='po')));
+  const datumLock=!P().edit && !(isNew && r.servis) && !(r.servis && !r.datum) && ((r.files||[]).some(f=>f.cat==='po') || (isNew && pendingFiles.some(p=>p.cat==='po')));
   const lab=id=>`${esc(fld(id).label)}${fld(id).req&&ed?' <span class="req">*</span>':''}`;
   const wrap=(id,inner,cls='')=>`<div class="f ${cls} ${errs[id]?'invalid':''}"><label>${lab(id)}</label>${inner}${errs[id]?`<span class="err">${esc(errs[id])}</span>`:''}</div>`;
   const wrapL=(id,label,inner,cls='',req=false)=>`<div class="f ${cls} ${errs[id]?'invalid':''}"><label>${esc(label)}${req&&ed?' <span class="req">*</span>':''}</label>${inner}${errs[id]?`<span class="err">${esc(errs[id])}</span>`:''}</div>`;
@@ -2605,7 +2606,7 @@ function validate(){
   if(!editing._id && !editing.bo && !editing.servis && !String(editing.sklad||'').trim()) errs.sklad='Vyber Neskladová položka, Servis-služba, nebo Existující skladová položka (a napiš číslo)';
   if(editing.servis && !editing.bo && !(Number(editing.cena)>0)) errs.cena='Povinné pole';   // u servisu je cena povinná
   // u servisu je povinný i termín (kromě případu, kdy ho uživatel po vložení PO nesmí měnit)
-  if(editing.servis && !editing.bo && !editing.datum && (P().edit || !((editing.files||[]).some(x=>x.cat==='po') || (!editing._id && pendingFiles.some(p=>p.cat==='po'))))) errs.datum='Povinné pole';
+  if(editing.servis && !editing.bo && !editing.datum) errs.datum='Povinné pole';   // servis bez termínu nejde založit ani uložit (ani s přiloženým PO)
   if((editing.bo||editing.servis) && !String(editing.dodavatel||'').trim()) errs.dodavatel='Povinné pole';   // u BO a servisu je dodavatel povinný
   if(editing.bo){ if(!String(editing.nCode||'').trim()) errs.nCode='Povinné pole'; if(!String(editing.fCode||'').trim()) errs.fCode='Povinné pole'; }   // každá BO musí mít N-code a F-code
   // termín servisu nesmí být v minulosti; hlídá se u nového, nově servisního nebo změněného data (starší servis jde dál uložit)
@@ -3761,6 +3762,7 @@ async function saveRowDatum(id,el){
   const r=rows.find(x=>x._id===id); if(!r||!P().edit) return;
   const val=el.value, old=String(r.datum||'');
   if(el.validity.badInput || (val && Number(val.slice(0,4))<2000)){ el.value=old; return; }   // nedopsané datum se neukládá
+  if(isSp(r) && val!==old && (!val || val<localDay())){ el.value=old; toast(val?'U servisu nesmí být termín v minulosti.':'U servisu je termín povinný, nejde smazat.','err'); return; }
   if(val===old || rowDatumBusy[id]===val) return;
   rowDatumBusy[id]=val;
   const hist=(r.hist||[]).concat(`${today()} · ${me.name} · termín dodání ${old?dateCz(old):'—'} → ${val?dateCz(val):'—'}`);
