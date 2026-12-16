@@ -108,9 +108,19 @@ service cloud.firestore {
                     && request.resource.data.status in ['nový','ve schvalování'];
       allow update: if canEdit()
                     || (isSchvalovatel()
-                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['approvedBy','approvedAt','status','poznamka','hist']))
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['approvedBy','approvedAt','status','poznamka','hist','priceChange']))
                     || (request.auth.uid == resource.data.author
-                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['files','hist']));
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['files','hist']))
+                    // zadavatel smí u svého nedoručeného požadavku měnit cenu, množství, dodavatele, termín a poznámku
+                    || (request.auth.uid == resource.data.author
+                        && resource.data.get('bo', false) != true
+                        && !(resource.data.status in ['doručeno','zamítnuto','uzavřeno'])
+                        && request.resource.data.diff(resource.data).affectedKeys()
+                             .hasOnly(['cena','mena','mnozstvi','dodavatel','datum','poznamka','priceChange','hist'])
+                        && (resource.data.get('boId', '') == ''
+                            || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['cena','mena','mnozstvi']))
+                        && (resource.data.get('priceChange', null) == null
+                            || request.resource.data.get('priceChange', null) != null));
       allow delete: if isAdmin();
     }
 

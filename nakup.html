@@ -635,7 +635,7 @@ const ATT_ACCEPT = '.pdf,.jpg,.jpeg,.png,.gif,.webp,.doc,.docx,.xls,.xlsx,.csv,.
 const catLabel = k => (ATT_CATS.find(c=>c.key===k)||{label:'Ostatní'}).label;
 const ROLES = {
   zadavatel:   {label:'Zadavatel',    lvl:1, edit:false, approve:false, del:false, admin:false,
-                popis:'Zakládá požadavky, hledá a sleduje jejich stav. Po odeslání už požadavek needituje.'},
+                popis:'Zakládá požadavky, hledá a sleduje jejich stav. U svého nedoručeného požadavku mění cenu, množství, dodavatele, termín a poznámku.'},
   skladnik:    {label:'Skladník',     lvl:2, edit:true,  approve:false, del:false, admin:false,
                 popis:'Mění stav požadavku, doplňuje datum dodání, účet a ostatní údaje.'},
   schvalovatel:{label:'Schvalovatel', lvl:3, edit:false, approve:true,  del:false, admin:false,
@@ -1210,6 +1210,7 @@ function visibleRows(){
   else if(filters.grp==='nodate') r=r.filter(x=>{ const s=poDateState(x); return s&&s.late; });
   else if(filters.grp==='overdue') r=r.filter(isOverdue);
   else if(filters.grp==='splate') r=r.filter(spLate);
+  else if(filters.grp==='pricechg') r=r.filter(x=>x.priceChange);
   if(filters.status) r=r.filter(x=>x.status===filters.status);
   if(filters.priorita) r=r.filter(x=>x.priorita===filters.priorita);
   if(filters.ucet) r=r.filter(x=>x.ucet===filters.ucet);
@@ -1340,6 +1341,7 @@ function listView(){
       ${(n=>n?`<button class="stchip grp ${filters.grp==='nodate'?'on':''}" data-a="flt-grp" data-v="nodate" style="border-color:#c0392b;color:#c0392b;font-weight:700" title="PO odesláno před více než ${PO_CONFIRM_DAYS} pracovními dny a sloupec Dodání je prázdný"><i style="background:#c0392b"></i>⚠ ${T('Chybí termín dodání')} (${n})</button>`:'')(rows.filter(r=>{ const s=poDateState(r); return s&&s.late; }).length)}
       <button class="stchip grp ${filters.grp==='overdue'?'on':''}" data-a="flt-grp" data-v="overdue" style="border-color:#c0392b;color:#c0392b" title="Požadavky ve stavu PO odesláno, jejichž termín dodání (sloupec Dodání) už uplynul"><i style="background:#f8d2ce;border:1px solid #c0392b"></i>⏰ ${T('Po termínu dodání')} (${rows.filter(isOverdue).length})</button>
       ${(n=>n||filters.grp==='splate'?`<button class="stchip grp ${filters.grp==='splate'?'on':''}" data-a="flt-grp" data-v="splate" style="border-color:#c0392b;color:#c0392b;font-weight:700" title="Servisy po termínu, u kterých v přílohách není dodací list ani předávací protokol">⚠ Neuzavřené servisy (${n})</button>${filters.grp==='splate'&&n?`<button class="stchip grp" data-a="sp-remind">✉️ Připomenout</button>`:''}`:'')(rows.filter(spLate).length)}
+      ${(n=>n||filters.grp==='pricechg'?`<button class="stchip grp ${filters.grp==='pricechg'?'on':''}" data-a="flt-grp" data-v="pricechg" style="border-color:#c0392b;color:#c0392b;font-weight:700" title="Zadavatel zdražil požadavek po schválení">⚠ Změněná cena (${n})</button>`:'')(rows.filter(x=>x.priceChange).length)}
       <span class="lg-sep"></span>
       ${stList().filter(x=>x.k!=='uzavřeno').map(x=>`<button class="stchip ${filters.status===x.k?'on':''}" data-a="flt-status" data-v="${x.k}" title="Filtrovat stav ${esc(x.label||x.k)}"><i style="background:${ROW_TINT[x.k]}"></i>${esc(x.label||x.k)} (${rows.filter(r=>r.status===x.k).length})</button>`).join('')}`}
     </div>
@@ -1402,7 +1404,7 @@ function listView(){
         return `<tr class="${crit?'crit':''} ${manage.on&&mgrSel.has(r._id)?'rowsel':''} ${pickedReq===r._id?'picked':''}" style="--row:${ROW_TINT[r.status]||'#fff'};cursor:pointer" data-a="row-pick" data-v="${r._id}" title="Klikni pro označení, dalším klikem otevřeš detail">
           ${manage.on?`<td class="selcol" data-label="Vybrat" onclick="event.stopPropagation()"><input type="checkbox" data-a="mgr-selrow" data-v="${r._id}" ${mgrSel.has(r._id)?'checked':''}></td>`:''}
           ${tab==='bo'?'':`<td class="selcol aprcol" data-label="Schválit" onclick="event.stopPropagation()" title="${canApr&&!canApproveRow(r)?(r.approvedBy?'Už schválil '+esc(r.approvedBy):'Zamítnutý požadavek nelze schválit'):esc(aprTip)}"><input type="checkbox" data-a="apr-selrow" data-v="${r._id}" ${aprSel.has(r._id)?'checked':''} ${(canApr&&canApproveRow(r))?'':'disabled'}></td>`}
-          <td data-col="status" data-label="Stav">${badge(r.status,STATUSES)}${spBadge(r)}</td>
+          <td data-col="status" data-label="Stav">${badge(r.status,STATUSES)}${spBadge(r)}${pcBadge(r)}</td>
           <td data-col="poradove" data-label="Č. požadavku"><b>${esc(r.poradove||'—')}</b></td>
           <td data-col="created" class="hide-mobile" data-label="Vytvořeno">${esc(dateCz(r.created))}</td>
           <td data-col="sklad" class="hide-mobile" data-label="Skladové č.">${r.sklad?esc(r.sklad):'<span class="muted">—</span>'}</td>
@@ -1888,6 +1890,80 @@ async function mgrApply(receiveComplete){
 }
 
 /* ---------- modal ---------- */
+/* ===== Úpravy zadavatelem i po schválení (Robert, 12/2026). Autor bez práva edit smí u svého
+   nedoručeného požadavku měnit cenu, měnu, množství, dodavatele, termín a poznámku. Schválení
+   zůstává ať je změna ceny jakákoli; zdražení schváleného požadavku se označí v `priceChange`,
+   dokud ho schvalovatel nebo skladník nevezme na vědomí. Totéž vynucují pravidla Firestore. */
+const canAuthorEdit = r => !!r && !!r._id && !!me && !P().edit && !isNakupRO() && !r.bo
+  && r.author===me.uid && !['doručeno','zamítnuto','uzavřeno'].includes(r.status);
+const pcTotal = r => (Number(r.cena)||0)*(Number(r.mnozstvi)||0);
+const pcBadge = r => r&&r.priceChange?`<div style="margin-top:3px"><span class="badge b-red" style="font-size:9.5px;white-space:normal" title="Zadavatel zdražil požadavek po schválení (${esc(r.priceChange.by||'')}, ${esc(dateCz(r.priceChange.at))})">⚠ Cena změněna po schválení: ${esc(r.priceChange.from)} → ${esc(r.priceChange.to)}</span>${(P().edit||P().approve)&&!isNakupRO()?`<br><button type="button" class="rowbtn" style="margin-top:3px" data-a="pc-ok" data-v="${esc(r._id)}" onclick="event.stopPropagation()">✓ Beru na vědomí</button>`:''}</div>`:'';
+async function pcConfirm(id){
+  const r=rows.find(x=>x._id===id); if(!r||!r.priceChange||!(P().edit||P().approve)) return;
+  const patch={priceChange:null, hist:(r.hist||[]).concat(`${today()} · ${me.name} · vzal na vědomí změnu ceny ${r.priceChange.from} → ${r.priceChange.to}`)};
+  try{ await updateDoc(doc(db,'requests',id),patch); Object.assign(r,patch); if(editing&&editing._id===id) Object.assign(editing,patch); renderKeepScroll(); }
+  catch(e){ toast('Nepodařilo se uložit: '+e.message,'err'); }
+}
+function authorEditOpen(id){
+  const r=rows.find(x=>x._id===id); if(!canAuthorEdit(r)) return;
+  const inBo=!!boOf(r);   // čerpání z BO: cenu a množství hlídá budget, ty se tu nemění
+  const L='display:block;font-size:11.5px;font-weight:700;color:#41506b;margin:12px 0 4px', I='width:100%;box-sizing:border-box';
+  const ov=document.createElement('div'); ov.id='au-edit';
+  ov.style.cssText='position:fixed;inset:0;z-index:5000;background:rgba(15,25,45,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+  ov.innerHTML=`<div style="background:#fff;border-radius:12px;width:min(460px,100%);max-height:92vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.3)">
+    <div style="background:#1b4b8f;color:#fff;padding:12px 18px;font-weight:700;border-radius:12px 12px 0 0">✏️ Upravit ${esc(r.poradove)}</div>
+    <div style="padding:4px 18px 16px">
+      ${inBo?'<p class="muted" style="font-size:12px">Požadavek čerpá z BO, cenu a množství mění skladník nebo administrátor.</p>':`
+      <label style="${L}">${r.servis?'Cena':'Cena / ks'}</label>
+      <div style="display:flex;gap:6px"><input id="au-cena" type="number" min="0" step="any" value="${esc(r.cena||'')}" style="${I}"><select id="au-mena">${['CZK','EUR','USD'].map(m=>`<option ${m===r.mena?'selected':''}>${m}</option>`).join('')}</select></div>
+      ${r.servis?'':`<label style="${L}">Množství (${esc(r.jednotka||'ks')})</label><input id="au-mnoz" type="number" min="0" step="any" value="${esc(r.mnozstvi||'')}" style="${I}">`}`}
+      <label style="${L}">Dodavatel</label><input id="au-dod" value="${esc(r.dodavatel||'')}" style="${I}">
+      <label style="${L}">Předpokládané datum dodání</label><input id="au-datum" type="date" min="${localDay()}" value="${esc(r.datum||'')}" style="${I}">
+      <label style="${L}">Poznámka</label><textarea id="au-pozn" rows="3" style="${I}">${esc(r.poznamka||'')}</textarea>
+      ${r.approvedBy?'<p class="muted" style="font-size:11.5px;margin:12px 0 0">Schválení zůstává v platnosti. Zdražení se u požadavku označí.</p>':''}
+      <p id="au-err" style="color:#c0392b;font-size:12.5px;margin:10px 0 0"></p>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn-ghost" data-au="close">Zrušit</button><button class="btn-primary" data-au="save">Uložit změny</button></div>
+    </div></div>`;
+  ov.addEventListener('click',async e=>{
+    const b=e.target.closest('[data-au]'); if(!b) return;
+    if(b.dataset.au==='close'){ ov.remove(); return; }
+    const cur=rows.find(x=>x._id===id);
+    const err=t=>{ ov.querySelector('#au-err').textContent=t; };
+    if(!canAuthorEdit(cur)) return err('Tento požadavek už upravit nejde.');
+    const g=i=>{ const el=ov.querySelector('#'+i); return el?el.value:null; };
+    const next={dodavatel:canonSupplier(g('au-dod').trim()), datum:g('au-datum'), poznamka:g('au-pozn').trim()};
+    if(!inBo){ next.cena=Number(g('au-cena'))||0; next.mena=g('au-mena'); if(!cur.servis) next.mnozstvi=Number(g('au-mnoz'))||0;
+      if(next.cena<0 || (cur.servis && !(next.cena>0))) return err('Zadejte cenu.');
+      if(!cur.servis && !(next.mnozstvi>0)) return err('Zadejte množství.'); }
+    if(cur.servis && !next.dodavatel) return err('U servisu je dodavatel povinný.');
+    if(cur.servis && !next.datum) return err('U servisu je datum dodání povinné.');
+    if(next.datum && next.datum!==String(cur.datum||'') && next.datum<localDay()) return err('Datum nesmí být v minulosti.');
+    const NAMES={cena:'cena',mena:'měna',mnozstvi:'množství',dodavatel:'dodavatel',datum:'termín dodání',poznamka:'poznámka'};
+    const patch={}, ch=[];
+    for(const k in next){
+      const was=cur[k]??(k==='cena'||k==='mnozstvi'?0:'');
+      if(String(next[k])===String(was)) continue;
+      patch[k]=next[k]; ch.push(`${NAMES[k]} ${k==='datum'?(was?dateCz(was):'—')+' → '+(next[k]?dateCz(next[k]):'—'):(was===''?'—':was)+' → '+(next[k]===''?'—':next[k])}`);
+    }
+    if(!ch.length){ ov.remove(); return; }
+    const after=Object.assign({},cur,patch);
+    if(cur.approvedBy && ('cena' in patch || 'mena' in patch || 'mnozstvi' in patch)){
+      const pc=cur.priceChange;
+      // do pravidel Firestore jde priceChange s každou změnou ceny; zlevnění se označí jen když už označení je
+      if(pc || after.mena!==cur.mena || pcTotal(after)>pcTotal(cur))
+        patch.priceChange={from:pc?pc.from:num(pcTotal(cur))+' '+cur.mena, to:num(pcTotal(after))+' '+after.mena, by:me.name, at:today(), ts:Date.now()};
+      else patch.priceChange=null;
+    }
+    patch.hist=(cur.hist||[]).concat(`${today()} · ${me.name} · úprava zadavatelem: ${ch.join(', ')}`);
+    b.disabled=true;
+    try{
+      await updateDoc(doc(db,'requests',id),patch); Object.assign(cur,patch);
+      if(editing&&editing._id===id) Object.assign(editing,JSON.parse(JSON.stringify(patch)));
+      ov.remove(); toast('Změny uloženy.','ok'); renderKeepScroll();
+    }catch(x){ b.disabled=false; err(x&&x.code==='permission-denied'?'Databáze úpravu nepovolila. Nejspíš ještě nejsou zapnutá nová pravidla ve Firebase, dejte vědět správci.':'Uložení selhalo: '+(x.message||x)); }
+  });
+  document.body.appendChild(ov);
+}
 function canEditRow(isNew, r){
   if(isNew || P().edit) return true;
   // autor smí doplnit údaje (hlavně cenu) u vlastního požadavku, dokud je „nový", bez ceny a neschválený
@@ -2091,6 +2167,7 @@ function modalView(){
       <div class="r">
         ${(!isNew&&P().edit&&needsPoptat(r))?`<button class="btn-ghost" data-a="poptat" data-v="${r._id}">Poptat</button>`:''}
         ${(!isNew&&!r.bo&&P().approve&&!r.approvedBy&&r.status!=='zamítnuto')?`<button class="btn-danger" data-a="reject" data-v="${r._id}">✕ Zamítnout</button><button class="btn-ok" data-a="approve" data-v="${r._id}">✔ Schválit za sebe</button>`:''}
+        ${(!isNew&&canAuthorEdit(r))?`<button class="btn-primary" data-a="author-edit" data-v="${r._id}">✏️ Upravit cenu, termín…</button>`:''}
         ${(!isNew&&!isNakupRO())?`<button class="btn-ghost" data-a="dup" data-v="${r._id}">Kopie</button>`:''}
         ${(!isNew&&P().del&&r.status!=='doručeno')?`<button class="btn-danger" data-a="del" data-v="${r._id}">Smazat</button>`:''}
         <button class="btn-ghost" data-a="close">${ed?'Zrušit':'Zavřít'}</button>
@@ -3938,6 +4015,8 @@ async function act(a,v,el,ev){
     /* --- Správa požadavků (hromadné doplňování; jen skladník/admin) --- */
     case 'ana-po-mail': anaPoMail(); return;
     case 'sp-remind': spRemind(); return;
+    case 'pc-ok': await pcConfirm(v); return;
+    case 'author-edit': authorEditOpen(v); return;
     case 'pp-manage': if(!P().edit)return; await info('Správa PP se teprve připravuje.',{title:'Správa PP'}); return;
     case 'toggle-manage': if(!P().edit)return; manage.on=!manage.on; if(!manage.on) mgrSel.clear(); break;
     /* --- Hromadné schválení (Approver / Warehouse Admin / Super Admin) --- */
