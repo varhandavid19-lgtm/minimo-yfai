@@ -2144,24 +2144,38 @@ function anaPoView(){
     ${gone.length?`<h3 style="margin:16px 0 6px;font-size:13px;color:#1f9254">Ubylo od minulého týdne (${gone.length})</h3>${tbl(gone,'Stav dnes')}`:''}
     <p class="muted" style="margin:12px 0 0;font-size:11.5px">Stav před týdnem se dopočítává z historie požadavků, priorita se bere dnešní.</p>`);
 }
-function anaPoMail(){
+/* E-mail: mailto: umí jen holý text, takže se formátovaná tabulka dá do schránky (text/html)
+   a uživatel ji do nového e-mailu vloží Ctrl+V. Styly musí být přímo na prvcích, Outlook jiné zahodí. */
+function anaPoMailHtml(){
   const {D,now,prev,added,gone}=anaPoData();
-  const line=(r,n)=>`${r.poradove} | ${String(r.popis||'').replace(/\s+/g,' ').slice(0,n)} | ${r.reqNo||'bez Req.'}`;
-  const nos=l=>l.length?' ('+l.map(r=>r.poradove).join(', ')+')':'';
-  const make=n=>[`PO ve schvalování, priorita vysoká a kritická, k ${dateCz(localDay())}`,'',
-    `Dnes: ${now.length} | před týdnem (${dateCz(D)}): ${prev.length} | změna: ${anaDiff(now.length-prev.length)}`,
-    `Přibylo: ${added.length}${nos(added)}`,`Ubylo: ${gone.length}${nos(gone)}`,'',
-    'Číslo | Popis | Req.',...now.map(r=>line(r,n))].join('\r\n');
-  const head='mailto:?subject='+encodeURIComponent('PO ve schvalování – priorita vysoká a kritická')+'&body=';
-  let url='';
-  for(const n of [70,45,28]){ url=head+encodeURIComponent(make(n)); if(url.length<=1950) break; }
-  if(url.length>1950){
-    navigator.clipboard.writeText(make(140)).then(
-      ()=>toast('Seznam je dlouhý, je zkopírovaný — v e-mailu ho vložte přes Ctrl+V.','ok'),
-      ()=>toast('Seznam je na e-mail moc dlouhý a nepodařilo se ho zkopírovat.','err'));
-    url=head;
-  }
-  const a=document.createElement('a'); a.href=url; a.click();
+  const F='font-family:Segoe UI,Arial,sans-serif;color:#16233a;';
+  const d=now.length-prev.length;
+  const tbl=(list,last)=>`<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;${F}font-size:13px;min-width:640px">
+    <tr>${['Číslo NP / SP','Popis','Req.'].concat(last?[last]:[]).map(h=>`<th align="left" bgcolor="#1b4b8f" style="background:#1b4b8f;color:#ffffff;padding:7px 10px;font-size:12px;border:1px solid #1b4b8f">${h}</th>`).join('')}</tr>
+    ${list.map((r,i)=>{ const bg=i%2?'#f3f6fb':'#ffffff', td=(v,x='')=>`<td bgcolor="${bg}" style="background:${bg};padding:6px 10px;border:1px solid #dde4ec;${x}">${v}</td>`;
+      return `<tr>${td(`<b>${esc(r.poradove)}</b>`,'white-space:nowrap')}${td(esc(r.popis||''))}${td(esc(r.reqNo||'—'),'white-space:nowrap')}${last?td(esc(statusLabel(r.status)),'white-space:nowrap'):''}</tr>`; }).join('')}
+  </table>`;
+  const card=(l,v,c)=>`<td align="center" bgcolor="#eef3fb" style="background:#eef3fb;padding:8px 18px;border:4px solid #ffffff"><span style="font-size:11px;color:#6b7a90">${l}</span><br><b style="font-size:20px;color:${c}">${v}</b></td>`;
+  const h3=(t,c)=>`<p style="${F}font-size:14px;font-weight:bold;color:${c};margin:18px 0 6px">${t}</p>`;
+  return `<div style="${F}"><p style="${F}font-size:16px;font-weight:bold;color:#1b4b8f;margin:0 0 8px">PO ve schvalování — priorita vysoká a kritická, k ${esc(dateCz(localDay()))}</p>
+    <table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;${F}"><tr>
+      ${card('Před týdnem ('+esc(dateCz(D))+')',prev.length,'#16233a')}${card('Dnes',now.length,'#1b4b8f')}${card('Změna',anaDiff(d),d>0?'#c0392b':d<0?'#1f9254':'#16233a')}${card('Přibylo',added.length,'#b7791f')}${card('Ubylo',gone.length,'#1f9254')}
+    </tr></table>
+    ${h3(`Aktuální seznam (${now.length})`,'#1b4b8f')}${now.length?tbl(now):'<p>Žádný takový požadavek.</p>'}
+    ${added.length?h3(`Přibylo od minulého týdne (${added.length})`,'#b7791f')+tbl(added):''}
+    ${gone.length?h3(`Ubylo od minulého týdne (${gone.length})`,'#1f9254')+tbl(gone,'Stav dnes'):''}
+  </div><p>&nbsp;</p>`;
+}
+async function anaPoMail(){
+  const {now}=anaPoData();
+  const html=anaPoMailHtml();
+  const text=now.map(r=>`${r.poradove} | ${r.popis||''} | ${r.reqNo||'bez Req.'}`).join('\r\n');
+  try{
+    await navigator.clipboard.write([new ClipboardItem({
+      'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([text],{type:'text/plain'})})]);
+  }catch(e){ await info('Tabulku se nepodařilo zkopírovat: '+(e.message||e)); return; }
+  if(!await askYes('Tabulka je zkopírovaná.\n\nAž se otevře e-mail, klikněte do textu zprávy a stiskněte Ctrl+V.',{title:'Odeslat e-mailem',ok:'✉️ Otevřít e-mail'})) return;
+  const a=document.createElement('a'); a.href='mailto:?subject='+encodeURIComponent('PO ve schvalování – priorita vysoká a kritická'); a.click();
 }
 function anaView(){
   const ev=anaEvents(), lab=statusLabel(ana.st);
