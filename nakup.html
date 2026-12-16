@@ -2224,6 +2224,10 @@ function adminView(){
     <div class="panel adm"><h2>Úrovně oprávnění</h2>
       <div class="body">${Object.entries(ROLES).map(([k,v])=>`<div class="rolebox"><b>${v.lvl}. ${esc(v.label)}</b><p>${esc(v.popis)}</p></div>`).join('')}</div></div>
 
+    <div class="panel adm"><h2>✉️ Pondělní soupis PO</h2>
+      <div class="body"><p class="muted" style="margin:0 0 8px;font-size:12px">Každé pondělí v 7:00 přijde e-mailem soupis požadavků ve stavu „PO ve schvalování“ s prioritou vysoká a kritická. Adresy oddělte čárkou; prázdné pole = neposílá se.</p>
+        <div class="inline"><input id="po-weekly-to" data-draft="po-weekly-to" value="${esc(drafts['po-weekly-to']??(cfg.poWeeklyTo||''))}" placeholder="jmeno@firma.cz, dalsi@firma.cz"><button class="btn-primary" data-a="po-weekly-save">Uložit</button></div></div></div>
+
     <div class="panel adm"><h2>Povinná pole <span class="right">brání uložení, pokud jsou prázdná</span></h2>
       <div class="tblwrap"><table><thead><tr><th class="no-sort">Pole</th><th class="no-sort" style="width:110px;text-align:center">Povinné</th></tr></thead>
         <tbody>${cfg.fields.map(f=>`<tr><td>${esc(f.label)}${f.lock?' <span class="muted">(systémové)</span>':''}</td>
@@ -3766,6 +3770,7 @@ async function act(a,v,el,ev){
     case 'flt-status': filters.status=(filters.status===v?'':v); filters.grp=''; break;
 
     /* --- Správa požadavků (hromadné doplňování; jen skladník/admin) --- */
+    case 'po-weekly-save':{ if(!P().admin) return; const el=document.getElementById('po-weekly-to'); cfg.poWeeklyTo=String(el?el.value:'').trim(); delete drafts['po-weekly-to']; await saveConfig(); toast('Adresy pro pondělní soupis uloženy.','ok'); render(); return; }
     case 'pp-manage': if(!P().edit)return; await info('Správa PP se teprve připravuje.',{title:'Správa PP'}); return;
     case 'toggle-manage': if(!P().edit)return; manage.on=!manage.on; if(!manage.on) mgrSel.clear(); break;
     /* --- Hromadné schválení (Approver / Warehouse Admin / Super Admin) --- */

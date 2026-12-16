@@ -221,3 +221,46 @@ exports.lamaDaily   = onSchedule(morning, LAMA.daily);
 exports.planNewTask = onDocumentCreated(opts('plan_tasks/{id}'), PLAN.newTask);
 exports.planDone    = onDocumentUpdated(opts('plan_tasks/{id}'), PLAN.done);
 exports.planDaily   = onSchedule(morning, PLAN.daily);
+
+/* ==========================================================
+   Nákupní požadavky — pondělní soupis „PO ve schvalování" s prioritou vysoká a kritická.
+   Každé pondělí v 7:00 (Praha). Adresy se nastavují v aplikaci
+   (nakup.html → Administrace → ✉️ Pondělní soupis PO), pole meta/config.poWeeklyTo —
+   v kódu nejsou, repozitář je veřejný. Bez adres se nic neposílá.
+   ========================================================== */
+const poWeeklyRun = async () => {
+  const cs = await db.doc('meta/config').get();
+  const cfg = cs.exists ? cs.data() : {};
+  const to = parseTo(cfg.poWeeklyTo);
+  if (!to.length) { logger.info('Pondělní soupis PO: nejsou nastavené adresy'); return; }
+  const rates = cfg.rates || {};
+  const eur = t => { const v = (Number(t.cena) || 0) * (Number(t.mnozstvi) || 0); return t.mena === 'EUR' ? v : v / (rates[t.mena] || 1); };
+  const money = v => v.toLocaleString('cs-CZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+  const snap = await db.collection('requests').where('status', '==', 've schvalování').get();
+  const rank = { 'kritická': 0, 'vysoká': 1 };
+  const list = snap.docs.map(d => d.data()).filter(t => t.priorita in rank)
+    .sort((a, b) => rank[a.priorita] - rank[b.priorita] || String(a.created || '').localeCompare(String(b.created || '')));
+  const today = todayPrague();
+  const age = t => (t.created ? dayNum(today) - dayNum(String(t.created).slice(0, 10)) : '');
+  const sum = list.reduce((a, t) => a + eur(t), 0);
+  const td = (v, extra = '') => `<td style="padding:6px 8px;border-bottom:1px solid #eef1f5;vertical-align:top;${extra}">${v}</td>`;
+  const rows = list.map(t => '<tr>' + td(`<b>${esc(t.poradove)}</b>`, 'white-space:nowrap')
+    + td(esc(t.priorita), t.priorita === 'kritická' ? 'color:#c0392b;font-weight:700' : '')
+    + td(esc(String(t.popis || t.duvod || '').slice(0, 140))) + td(esc(t.dodavatel || t.vyrobce || '—'))
+    + td(money(eur(t)), 'text-align:right;white-space:nowrap') + td(esc(t.reqNo || '—'))
+    + td(esc(t.authorName || '')) + td(age(t) === '' ? '' : age(t) + ' dní', 'white-space:nowrap') + '</tr>').join('');
+  const head = ['Č.', 'Priorita', 'Popis', 'Dodavatel', 'Cena', 'Req.', 'Zadal', 'Od založení']
+    .map(h => `<th style="padding:6px 8px;text-align:left">${h}</th>`).join('');
+  const body = list.length
+    ? `<p>Ve stavu <b>PO ve schvalování</b> s prioritou vysoká a kritická čeká <b>${list.length}</b> požadavků, celkem <b>${money(sum)}</b>.</p>
+       <table style="border-collapse:collapse;width:100%;font-size:13px"><tr style="background:#eef3fb">${head}</tr>${rows}</table>`
+    : '<p>Žádný požadavek s prioritou vysoká nebo kritická aktuálně nečeká na schválení PO.</p>';
+  const html = `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:14px;color:#16233a">
+    <div style="background:#1b4b8f;color:#fff;padding:12px 16px;border-radius:8px 8px 0 0;font-weight:700">minimo · YFAI — PO ve schvalování ${esc(dateCz(today))}</div>
+    <div style="border:1px solid #dde4ec;border-top:0;border-radius:0 0 8px 8px;padding:14px 16px">${body}
+    <p style="margin:18px 0 0"><a href="${BASE_URL}nakup.html">Otevřít Nákupní požadavky</a></p>
+    <p style="margin:14px 0 0;font-size:11px;color:#6b7a90">Automatická zpráva každé pondělí. Adresy upravuje správce v Administraci Nákupních požadavků.</p></div></div>`;
+  const text = list.length ? list.map(t => `${t.poradove} · ${t.priorita} · ${t.popis || t.duvod || ''} · ${t.dodavatel || ''} · ${money(eur(t))}`).join('\n') : 'Nic nečeká.';
+  await send(to, `PO ve schvalování – priorita vysoká a kritická: ${list.length}`, html, text);
+};
+exports.poWeekly = onSchedule({ schedule: '0 7 * * 1', timeZone: 'Europe/Prague', secrets: [SMTP_USER, SMTP_PASS] }, poWeeklyRun);
