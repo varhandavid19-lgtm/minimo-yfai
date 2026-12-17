@@ -338,6 +338,8 @@
   .anapanel>summary::-webkit-details-marker{display:none}
   .anapanel>summary h2::before{content:'▸';display:inline-block;margin-right:8px}
   .anapanel[open]>summary h2::before{content:'▾'}
+  details.anapanel[data-pan="dl-done"]>summary::before{content:'▸ ';color:#6b7a8c}
+  details.anapanel[data-pan="dl-done"][open]>summary::before{content:'▾ '}
   .anapanel>summary h2{margin:0;font-size:14px;padding:12px 13px}
   .anapanel>summary h2 .right{margin-left:10px;font-weight:500;font-size:11px;color:var(--muted)}
   .suprank .tblwrap{margin:0 0 10px 44px;max-height:50vh}
@@ -2472,22 +2474,49 @@ function anaDlData(){
           else if(poFile && f.at) early=String(f.at)<poFile;
         }
       }
-      out.push({r,f,d:String(f.at||''),by:f.by||'—',pl,early});
+      const rv=(r.dlReview||[]).find(e=>e.k===anaDlKey(f))||{};
+      out.push({r,f,k:anaDlKey(f),d:String(f.at||''),by:f.by||'—',pl,early,done:!!rv.done,doneBy:rv.by||'',doneAt:rv.at||'',note:rv.note||''});
     });
   });
   return out.sort((a,b)=>b.d.localeCompare(a.d)||String(b.r.poradove||'').localeCompare(String(a.r.poradove||''),'cs',{numeric:true}));
 }
+const anaDlKey = f => String(f.path||f.name||'');
+/* Vyřízeno + poznámka k vloženému dodacímu listu se ukládají do požadavku: dlReview = [{k:cesta přílohy, done, by, at, note}]. */
+async function anaDlSet(id,k,chg){
+  const r=rows.find(x=>x._id===id); if(!r||!me||!P().edit||isNakupRO()) return;
+  const arr=(r.dlReview||[]).map(e=>Object.assign({},e));
+  let e=arr.find(x=>x.k===k); if(!e){ e={k}; arr.push(e); }
+  if('done' in chg){ e.done=!!chg.done; e.by=chg.done?me.name:''; e.at=chg.done?today():''; }
+  if('note' in chg) e.note=String(chg.note||'').slice(0,300);
+  const out=arr.filter(x=>x.done||String(x.note||'').trim());
+  try{ await updateDoc(doc(db,'requests',id),{dlReview:out}); r.dlReview=out; if('done' in chg) renderKeepScroll(); else toast('Poznámka uložena.','ok'); }
+  catch(err){ toast('Uložení selhalo: '+err.message,'err'); renderKeepScroll(); }
+}
+window.anaDlNote=el=>anaDlSet(el.dataset.r,el.dataset.k,{note:el.value.trim()});
 function anaDlView(){
-  const all=anaDlData(), LIM=300, list=all.slice(0,LIM), early=all.filter(x=>x.early).length;
+  const all=anaDlData(), LIM=300;
+  const open=all.filter(x=>!x.done), done=all.filter(x=>x.done);
+  const early=open.filter(x=>x.early).length;
+  const row=x=>{ const r=x.r, id=esc(r._id), k=esc(x.k), grey=x.done?'opacity:.55;background:#f1f3f6;':'';
+    const op=`data-a="open" data-v="${id}" style="cursor:pointer;${grey}" title="Otevřít požadavek"`;
+    const sel=`white-space:nowrap;user-select:text;${grey}`;
+    return `<tr><td style="width:70px;text-align:center;${grey}"><input type="checkbox" data-a="dl-done" data-v="${id}" data-k="${k}" ${x.done?'checked':''} title="${x.done?'Vyřídil '+esc(x.doneBy||'')+' dne '+esc(dateCz(x.doneAt)):'Označit jako vyřízeno'}"></td>
+      <td ${op.replace('style="','style="white-space:nowrap;')}>${esc(dateCz(x.d))}</td>
+      <td style="${sel}"><b>${esc(r.poradove||'—')}</b></td>
+      <td style="${sel}">${esc(x.by)}</td>
+      <td style="${sel}">${x.pl?'<b>'+esc(x.pl)+'</b>':'<span class="muted">zatím není</span>'}${x.early?'<div style="margin-top:3px"><span class="badge b-red" style="font-size:9.5px;white-space:normal">⚠ dodáno dříve než bylo PL</span></div>':''}</td>
+      <td ${op.replace('style="','style="white-space:normal;max-width:380px;')}>${esc(String(r.popis||r.duvod||'').slice(0,120))}${r.popis&&r.duvod?`<div class="muted" style="font-size:11px;margin-top:2px">📌 ${esc(String(r.duvod).slice(0,120))}</div>`:''}</td>
+      <td style="${grey}min-width:230px"><input type="text" value="${esc(x.note||'')}" maxlength="300" placeholder="poznámka…" data-r="${id}" data-k="${k}" onchange="anaDlNote(this)" style="width:100%;min-width:200px"></td>
+      ${x.done?`<td style="white-space:nowrap;font-size:11px;color:#6b7a8c">${esc(x.doneBy||'')}<br>${esc(dateCz(x.doneAt))}</td>`:''}</tr>`; };
+  const tbl=(list,isDone)=>`<div class="tblwrap"><table><thead><tr><th class="no-sort">Vyřízeno</th><th class="no-sort">Datum</th><th class="no-sort">Č. požadavku</th><th class="no-sort">Kdo</th><th class="no-sort">Číslo PL</th><th class="no-sort">Popis požadavku</th><th class="no-sort">Poznámka</th>${isDone?'<th class="no-sort">Vyřídil</th>':''}</tr></thead><tbody>${list.slice(0,LIM).map(row).join('')}</tbody></table></div>`;
   const body=all.length?`
-    <p style="margin:0 0 10px">Vložených dodacích listů: <b>${all.length}</b>${early?` · z toho <b style="color:#c0392b">dodáno dříve než bylo PL: ${early}</b>`:''}</p>
-    <div class="tblwrap"><table><thead><tr><th class="no-sort">Datum</th><th class="no-sort">Popis požadavku</th><th class="no-sort">Č. požadavku</th><th class="no-sort">Kdo</th><th class="no-sort">Číslo PL</th></tr></thead><tbody>
-    ${list.map(x=>{const r=x.r; return `<tr><td data-a="open" data-v="${esc(r._id)}" style="white-space:nowrap;cursor:pointer" title="Otevřít požadavek">${esc(dateCz(x.d))}</td><td data-a="open" data-v="${esc(r._id)}" style="white-space:normal;max-width:420px;cursor:pointer" title="Otevřít požadavek">${esc(String(r.popis||r.duvod||'').slice(0,120))}${r.popis&&r.duvod?`<div class="muted" style="font-size:11px;margin-top:2px">📌 ${esc(String(r.duvod).slice(0,120))}</div>`:''}</td><td style="white-space:nowrap;user-select:text"><b>${esc(r.poradove||'—')}</b></td><td style="white-space:nowrap;user-select:text">${esc(x.by)}</td><td style="white-space:nowrap;user-select:text">${x.pl?'<b>'+esc(x.pl)+'</b>':'<span class="muted">zatím není</span>'}${x.early?'<div style="margin-top:3px"><span class="badge b-red" style="font-size:9.5px;white-space:normal">⚠ dodáno dříve než bylo PL</span></div>':''}</td></tr>`;}).join('')}
-    </tbody></table></div>
-    ${all.length>LIM?`<p class="muted" style="margin:8px 0 0;font-size:11.5px">Zobrazeno posledních ${LIM} z ${all.length}.</p>`:''}
-    <p class="muted" style="margin:10px 0 0;font-size:11.5px">Datum a jméno se berou ze záznamu přílohy (kdo a kdy dodací list vložil). Když PL ještě není, doplní se samo po vložení PO. Klik na datum nebo popis otevře požadavek; čísla PL, č. požadavku a jména jdou označit a zkopírovat.</p>`
+    <p style="margin:0 0 10px">Vložených dodacích listů: <b>${all.length}</b> · nevyřízených <b>${open.length}</b>${early?` · z toho <b style="color:#c0392b">dodáno dříve než bylo PL: ${early}</b>`:''}</p>
+    ${open.length?tbl(open,false):'<p class="muted">Vše je vyřízeno.</p>'}
+    <details class="anapanel" data-pan="dl-done" ${ana.open.has('dl-done')?'open':''} style="margin-top:14px;border:1px solid #dfe6ee;border-radius:8px;background:#fff"><summary style="padding:9px 12px;font-weight:700;font-size:13px;color:#51627a">✔ Vyřízeno (${done.length})</summary><div style="padding:0 10px 10px">${done.length?tbl(done,true):'<p class="muted" style="margin:8px 2px">Zatím nic. Zaškrtnutý dodací list sem přeskočí.</p>'}</div></details>
+    ${all.length>LIM?`<p class="muted" style="margin:8px 0 0;font-size:11.5px">V každé tabulce je zobrazeno nejvýše ${LIM} řádků.</p>`:''}
+    <p class="muted" style="margin:10px 0 0;font-size:11.5px">Datum a jméno se berou ze záznamu přílohy (kdo a kdy dodací list vložil). Když PL ještě není, doplní se samo po vložení PO. Požadavek se otevře klikem na datum nebo popis; č. požadavku, jméno a PL jdou označit a zkopírovat. Poznámka se uloží po opuštění pole.</p>`
     :'<p class="muted">Zatím tu není žádný vložený dodací list.</p>';
-  return anaPanel('dl-vlozene',`Vložené dodací listy <span class="right">${all.length}</span>`,body);
+  return anaPanel('dl-vlozene',`Vložené dodací listy <span class="right">${open.length}</span>`,body);
 }
 function anaView(){
   const ev=anaEvents(), lab=statusLabel(ana.st);
@@ -4161,7 +4190,7 @@ function syncTopScroll(){
 }
 
 const WRITE_ACTIONS=new Set(['new','bo-close','bo-bulk','bo-add','bo-ship','bo-ship-ok','bo-ship-del','bo-remove','new-bo','offer-read','save','del','dup','poptat','approve','reject','mgr-apply','mgr-receive','recv-save','sup-save','upload-file','del-file','import-file','import-confirm',
-  'ireq-open','ireq-file','ireq-create','pp-set','pp-stop','pp-new',
+  'ireq-open','ireq-file','ireq-create','pp-set','pp-stop','pp-new','dl-done',
   'add-sec','del-sec','add-mach','del-mach','add-acc','del-acc','acc-name','add-cc','del-cc','cc-name','save-rates','req',
   'user-role','user-name','user-email','user-phone','user-team']);
 async function act(a,v,el,ev){
@@ -4207,6 +4236,7 @@ async function act(a,v,el,ev){
 
     /* --- Správa požadavků (hromadné doplňování; jen skladník/admin) --- */
     case 'ana-po-mail': anaPoMail(); return;
+    case 'dl-done': await anaDlSet(v,el.dataset.k,{done:el.checked}); return;
     case 'sp-remind': spRemind(); return;
     case 'pc-ok': await pcConfirm(v); return;
     case 'author-edit': authorEditOpen(v); return;
