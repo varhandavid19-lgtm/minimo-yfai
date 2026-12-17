@@ -501,7 +501,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut }
   from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
+import { initializeFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
   onSnapshot, query, orderBy, serverTimestamp, runTransaction }
   from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { getStorage, ref as sref, uploadBytes, getDownloadURL, deleteObject }
@@ -521,7 +521,8 @@ const firebaseConfig = {
 };
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
-const db = getFirestore(fbApp);
+/* Záložní způsob spojení: když prohlížeč (např. Edge) zablokuje běžné streamování, Firestore si samo zvolí long polling. */
+const db = initializeFirestore(fbApp, { experimentalAutoDetectLongPolling: true });
 const storage = getStorage(fbApp);   // úložiště na soubory (přílohy / nabídky)
 
 /* ===== App Check – ochrana proti zneužití (reCAPTCHA Enterprise) =====
