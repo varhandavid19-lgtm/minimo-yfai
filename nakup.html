@@ -1344,7 +1344,7 @@ function listView(){
       <button class="stchip grp ${filters.grp==='overdue'?'on':''}" data-a="flt-grp" data-v="overdue" style="border-color:#c0392b;color:#c0392b" title="Požadavky ve stavu PO odesláno, jejichž termín dodání (sloupec Dodání) už uplynul"><i style="background:#f8d2ce;border:1px solid #c0392b"></i>⏰ ${T('Po termínu dodání')} (${rows.filter(isOverdue).length})</button>
       ${(n=>n||filters.grp==='splate'?`<button class="stchip grp ${filters.grp==='splate'?'on':''}" data-a="flt-grp" data-v="splate" style="border-color:#c0392b;color:#c0392b;font-weight:700" title="Servisy po termínu, u kterých v přílohách není dodací list ani předávací protokol">⚠ Neuzavřené servisy (${n})</button>${filters.grp==='splate'&&n?`<button class="stchip grp" data-a="sp-remind">✉️ Připomenout</button>`:''}`:'')(rows.filter(spLate).length)}
       ${(n=>n||filters.grp==='pricechg'?`<button class="stchip grp ${filters.grp==='pricechg'?'on':''}" data-a="flt-grp" data-v="pricechg" style="border-color:#c0392b;color:#c0392b;font-weight:700" title="Zadavatel zdražil požadavek po schválení">⚠ Změněná cena (${n})</button>`:'')(rows.filter(x=>x.priceChange).length)}
-      ${(n=>n||filters.grp==='recur'?`<button class="stchip grp ${filters.grp==='recur'?'on':''}" data-a="flt-grp" data-v="recur" title="Pravidelné požadavky a požadavky, které z nich automaticky vznikly">🔁 Pravidelné (${n})</button>`:'')(rows.filter(x=>x.recur||x.recurFrom).length)}
+      ${(n=>P().edit&&(n||filters.grp==='recur')?`<button class="stchip grp ${filters.grp==='recur'?'on':''}" data-a="flt-grp" data-v="recur" title="Pravidelné požadavky a požadavky, které z nich automaticky vznikly">🔁 Pravidelné (${n})</button>`:'')(rows.filter(x=>x.recur||x.recurFrom).length)}
       <span class="lg-sep"></span>
       ${stList().filter(x=>x.k!=='uzavřeno').map(x=>`<button class="stchip ${filters.status===x.k?'on':''}" data-a="flt-status" data-v="${x.k}" title="Filtrovat stav ${esc(x.label||x.k)}"><i style="background:${ROW_TINT[x.k]}"></i>${esc(x.label||x.k)} (${rows.filter(r=>r.status===x.k).length})</button>`).join('')}`}
     </div>
@@ -1624,7 +1624,7 @@ function addMonthsStr(d,n){
 const recurDaysLeft = r => Math.round((Date.parse(String(r.recurUntil).slice(0,10)+'T00:00:00Z')-Date.parse(localDay()+'T00:00:00Z'))/864e5);
 const recurDue = r => !!r.recur && RECUR_MONTHS[r.recur] && /^\d{4}-\d{2}-\d{2}/.test(String(r.recurUntil||'')) && !r.bo && r.status!=='zamítnuto'
   && recurDaysLeft(r)<=recurLead(r.recur) && !rows.some(x=>x.recurFrom===r._id);
-const recurBadge = r => (r.recur||r.recurFrom)?`<div style="margin-top:3px"><span class="badge b-blue" style="font-size:9.5px;white-space:normal" title="${r.recur?'Pravidelný požadavek ('+esc(recurLabel(r.recur).toLowerCase())+'), platí do '+esc(dateCz(r.recurUntil)):'Vznikl automaticky z '+esc(r.recurFromNo||'')}">🔁 ${r.recur?esc(recurLabel(r.recur))+' do '+esc(dateCz(r.recurUntil)):'z '+esc(r.recurFromNo||'')}</span></div>`:'';
+const recurBadge = r => P().edit&&(r.recur||r.recurFrom)?`<div style="margin-top:3px"><span class="badge b-blue" style="font-size:9.5px;white-space:normal" title="${r.recur?'Pravidelný požadavek ('+esc(recurLabel(r.recur).toLowerCase())+'), platí do '+esc(dateCz(r.recurUntil)):'Vznikl automaticky z '+esc(r.recurFromNo||'')}">🔁 ${r.recur?esc(recurLabel(r.recur))+' do '+esc(dateCz(r.recurUntil)):'z '+esc(r.recurFromNo||'')}</span></div>`:'';
 const recurBusy=new Set(); let recurNoPerm=false;
 async function recurSweep(){
   if(!me || !dataReady || isNakupRO() || recurNoPerm) return;
@@ -2076,8 +2076,8 @@ function modalView(){
       ${r.bo?'':wrap('stroj',machineSelect(r))}
       ${(!r.bo&&!isNew)?boField(r):''}
       ${wrapL('datum','Předpokládané datum dodání',`<input id="e-datum" type="date" value="${esc(r.datum)}" ${r.servis?`min="${localDay()}"`:''} ${datumLock?'disabled title="Po vložení PO může termín dodání měnit jen skladník nebo administrátor."':''}>${datumLock?'<span class="muted" style="font-size:11px">Po vložení PO mění jen skladník nebo administrátor.</span>':''}`,'',!!r.servis)}
-      ${r.bo?'':wrapL('recur','Pravidelný požadavek',`<select id="e-recur">${RECUR_OPTS.map(o=>`<option value="${o[0]}" ${(r.recur||'')===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select>`,'',false)}
-      ${r.bo?'':wrapL('recurUntil','Pravidelný: platí do',`<input id="e-recuntil" type="date" value="${esc(r.recurUntil)}"><span class="muted" style="font-size:11px">Před koncem (14 dní u měsíčního, 20 dní u delších období) se sám založí další požadavek.</span>`,'',false)}
+      ${(r.bo||!P().edit)?'':wrapL('recur','Pravidelný požadavek',`<select id="e-recur">${RECUR_OPTS.map(o=>`<option value="${o[0]}" ${(r.recur||'')===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select>`,'',false)}
+      ${(r.bo||!P().edit)?'':wrapL('recurUntil','Pravidelný: platí do',`<input id="e-recuntil" type="date" value="${esc(r.recurUntil)}"><span class="muted" style="font-size:11px">Před koncem (14 dní u měsíčního, 20 dní u delších období) se sám založí další požadavek.</span>`,'',false)}
 
       ${r.bo||r.servis?'':`<div class="stockbox" ${exOn?'style="opacity:.45" title="U existující skladové položky se nová nezakládá"':''}><input type="checkbox" id="e-newstock" ${stockOn?'checked':''} ${exOn?'disabled':''}><label for="e-newstock">Založit jako novou skladovou položku?</label></div>`}
       ${stockOn?`${wrap('min',`<input id="e-min" type="number" min="0" step="1" value="${esc(r.min)}">`,'span2')}
@@ -2104,8 +2104,8 @@ function modalView(){
       ${roL('CostCenter',ccLabel(r.costcenter))}
       <div class="f"><label>Linka / stroj</label><div class="ro">${r.usek?esc(r.usek)+(r.stroj?' · '+esc(r.stroj):''):'<span class="muted">—</span>'}</div></div>
       ${roL('Předpokládané datum dodání',dateCz(r.datum))}
-      ${r.recur?roL('Pravidelný požadavek',recurLabel(r.recur)+', platí do '+dateCz(r.recurUntil),'span2'):''}
-      ${r.recurFrom?roL('Vznikl automaticky z',r.recurFromNo||''):''}
+      ${r.recur&&P().edit?roL('Pravidelný požadavek',recurLabel(r.recur)+', platí do '+dateCz(r.recurUntil),'span2'):''}
+      ${r.recurFrom&&P().edit?roL('Vznikl automaticky z',r.recurFromNo||''):''}
       ${(r.newStock||(Number(r.min)||0)>0||(Number(r.max)||0)>0)?`<div class="f"><label>MIN / MAX skladem</label><div class="ro">${(r.min||0)} / ${(r.max||0)}</div></div>`:''}
       ${r.servis?'<div class="f"><label>Servis</label><div class="ro">✔ Servis-služba</div></div>':''}
       <div class="f span2"><label>URL odkaz</label><div class="ro">${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a>`:'<span class="muted">—</span>'}</div></div>
