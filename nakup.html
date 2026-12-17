@@ -3061,6 +3061,12 @@ async function handleFilesBase(fileList,cat){
   }
   const cur=rows.find(x=>x._id===editing._id)||editing;
   if(!canAttach(cur)){ toast('Na přidání přílohy nemáš právo.','err'); return; }
+  // PO vložené až po dodacím listu: nejdřív upozornit, že zboží už bylo dodáno a je nutné zapříjmovat; po potvrzení se vše provede jako obvykle
+  let lateDl=false;
+  if(cat==='po' && !isSp(cur) && !cur.bo && (cur.files||[]).some(f=>f.cat==='dodaci') && !cur.receivedDate && cur.status!=='zamítnuto'){
+    lateDl=true; keepForm();
+    await info('Tento požadavek už byl dodán — v přílohách je dodací list.\n\nPO se vkládá až dodatečně. Je nutné objednávku zapříjmovat (doplnit přijaté množství a datum příjmu).\n\nPo potvrzení se PO nahraje jako obvykle.',{title:'Už dodáno — zapříjmovat'});
+  }
   // PO: vyčíst číslo nabídky — prázdné pole NABÍDKA doplnit, vyplněné zkontrolovat
   let fillOffer='', poQ=null, offerSrc='z PO';
   if(cat==='po' && isRecv2(cur)){
@@ -3110,6 +3116,7 @@ async function handleFilesBase(fileList,cat){
   }
   if(ok){ try{
       const patch={files:filesArr,hist};
+      if(lateDl && ok){ hist.push(`${today()} · ${me.name} · PO vloženo až po dodacím listu — zboží už bylo dodáno, je nutné objednávku zapříjmovat`); }
       // nahrané PO → stav „PO odesláno" (jen kdo smí měnit stav; zadavatel smí měnit jen přílohy)
       if(cat==='po' && P().edit && poAdvance(base)){ patch.status='odesláno'; patch.poSentAt=today(); if(isRecv2(base)) patch.recv2=true;
         hist.push(`${today()} · ${me.name} · stav → PO odesláno (nahráno PO)`); }
