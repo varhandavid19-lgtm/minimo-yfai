@@ -1212,6 +1212,7 @@ function visibleRows(){
   else if(filters.grp==='overdue') r=r.filter(isOverdue);
   else if(filters.grp==='splate') r=r.filter(spLate);
   else if(filters.grp==='pricechg') r=r.filter(x=>x.priceChange);
+  else if(filters.grp==='recur') r=r.filter(x=>x.recur||x.recurFrom);
   if(filters.status) r=r.filter(x=>x.status===filters.status);
   if(filters.priorita) r=r.filter(x=>x.priorita===filters.priorita);
   if(filters.ucet) r=r.filter(x=>x.ucet===filters.ucet);
@@ -1343,6 +1344,7 @@ function listView(){
       <button class="stchip grp ${filters.grp==='overdue'?'on':''}" data-a="flt-grp" data-v="overdue" style="border-color:#c0392b;color:#c0392b" title="Požadavky ve stavu PO odesláno, jejichž termín dodání (sloupec Dodání) už uplynul"><i style="background:#f8d2ce;border:1px solid #c0392b"></i>⏰ ${T('Po termínu dodání')} (${rows.filter(isOverdue).length})</button>
       ${(n=>n||filters.grp==='splate'?`<button class="stchip grp ${filters.grp==='splate'?'on':''}" data-a="flt-grp" data-v="splate" style="border-color:#c0392b;color:#c0392b;font-weight:700" title="Servisy po termínu, u kterých v přílohách není dodací list ani předávací protokol">⚠ Neuzavřené servisy (${n})</button>${filters.grp==='splate'&&n?`<button class="stchip grp" data-a="sp-remind">✉️ Připomenout</button>`:''}`:'')(rows.filter(spLate).length)}
       ${(n=>n||filters.grp==='pricechg'?`<button class="stchip grp ${filters.grp==='pricechg'?'on':''}" data-a="flt-grp" data-v="pricechg" style="border-color:#c0392b;color:#c0392b;font-weight:700" title="Zadavatel zdražil požadavek po schválení">⚠ Změněná cena (${n})</button>`:'')(rows.filter(x=>x.priceChange).length)}
+      ${(n=>n||filters.grp==='recur'?`<button class="stchip grp ${filters.grp==='recur'?'on':''}" data-a="flt-grp" data-v="recur" title="Pravidelné požadavky a požadavky, které z nich automaticky vznikly">🔁 Pravidelné (${n})</button>`:'')(rows.filter(x=>x.recur||x.recurFrom).length)}
       <span class="lg-sep"></span>
       ${stList().filter(x=>x.k!=='uzavřeno').map(x=>`<button class="stchip ${filters.status===x.k?'on':''}" data-a="flt-status" data-v="${x.k}" title="Filtrovat stav ${esc(x.label||x.k)}"><i style="background:${ROW_TINT[x.k]}"></i>${esc(x.label||x.k)} (${rows.filter(r=>r.status===x.k).length})</button>`).join('')}`}
     </div>
@@ -1405,7 +1407,7 @@ function listView(){
         return `<tr class="${crit?'crit':''} ${manage.on&&mgrSel.has(r._id)?'rowsel':''} ${pickedReq===r._id?'picked':''}" style="--row:${ROW_TINT[r.status]||'#fff'};cursor:pointer" data-a="row-pick" data-v="${r._id}" title="Klikni pro označení, dalším klikem otevřeš detail">
           ${manage.on?`<td class="selcol" data-label="Vybrat" onclick="event.stopPropagation()"><input type="checkbox" data-a="mgr-selrow" data-v="${r._id}" ${mgrSel.has(r._id)?'checked':''}></td>`:''}
           ${tab==='bo'?'':`<td class="selcol aprcol" data-label="Schválit" onclick="event.stopPropagation()" title="${canApr&&!canApproveRow(r)?(r.approvedBy?'Už schválil '+esc(r.approvedBy):'Zamítnutý požadavek nelze schválit'):esc(aprTip)}"><input type="checkbox" data-a="apr-selrow" data-v="${r._id}" ${aprSel.has(r._id)?'checked':''} ${(canApr&&canApproveRow(r))?'':'disabled'}></td>`}
-          <td data-col="status" data-label="Stav">${badge(r.status,STATUSES)}${spBadge(r)}${pcBadge(r)}</td>
+          <td data-col="status" data-label="Stav">${badge(r.status,STATUSES)}${spBadge(r)}${pcBadge(r)}${recurBadge(r)}</td>
           <td data-col="poradove" data-label="Č. požadavku"><b>${esc(r.poradove||'—')}</b></td>
           <td data-col="created" class="hide-mobile" data-label="Vytvořeno">${esc(dateCz(r.created))}</td>
           <td data-col="sklad" class="hide-mobile" data-label="Skladové č.">${r.sklad?esc(r.sklad):'<span class="muted">—</span>'}</td>
@@ -1602,6 +1604,53 @@ const spLate = r => isSp(r) && !['doručeno','zamítnuto','uzavřeno'].includes(
 const spDays = r => Math.round((Date.parse(localDay()+'T00:00:00Z')-Date.parse(String(r.datum).slice(0,10)+'T00:00:00Z'))/864e5);
 const spDaysTxt = n => n+' '+(n===1?'den':(n>=2&&n<=4?'dny':'dní'));
 const spBadge = r => isSp(r) && !r.datum && !['doručeno','zamítnuto','uzavřeno'].includes(r.status) && !boDrawn(r) ? '<div style="margin-top:3px"><span class="badge b-red" style="font-size:9.5px;white-space:normal" title="Servis musí mít předpokládané datum dodání">⚠ Chybí datum</span></div>' : spLate(r)?`<div style="margin-top:3px"><span class="badge b-red" style="font-size:9.5px;white-space:normal" title="Termín servisu uplynul a v přílohách není dodací list ani předávací protokol">⚠ Chybí protokol (${spDaysTxt(spDays(r))})</span></div>`:'';
+/* ---------- Pravidelné požadavky ----------
+   Požadavek s volbou „Pravidelný“ (měsíc / čtvrtletí / půlrok / rok) a datem „platí do“. Před koncem platnosti
+   (14 dní u měsíčního, 20 dní u delších období) aplikace sama založí následující požadavek: zkopíruje údaje,
+   posune platnost o jedno období a vloží ho ve stavu „nový“. Děje se při otevření portálu (bez serveru):
+   zadavatel zakládá své, uživatel s právem editace všechny. Následovník má pevné id rc_<id původního>, takže vznikne jen jednou. */
+const RECUR_OPTS=[['','— ne —'],['month','Měsíc'],['quarter','Čtvrtletí'],['half','Půlrok'],['year','Rok']];
+const RECUR_MONTHS={month:1,quarter:3,half:6,year:12};
+const RECUR_COPY=['typ','sklad','popis','duvod','priorita','mnozstvi','jednotka','cena','mena','dodavatel','vyrobce','ucet','costcenter','usek','stroj','url','notifyEmail','poznamka','servis','supplierNo','supplierIco','supplierDue','supplierEmail','supplierEmailAt','poEmail'];
+const recurLead = k => k==='month'?14:20;
+const recurLabel = k => (RECUR_OPTS.find(o=>o[0]===k)||['',''])[1];
+function addMonthsStr(d,n){
+  const [y,m,dd]=String(d).slice(0,10).split('-').map(Number);
+  const endOfM=(yy,mm)=>new Date(Date.UTC(yy,mm,0)).getUTCDate();   // mm = 1–12
+  const t=new Date(Date.UTC(y,m-1+n,1)), ty=t.getUTCFullYear(), tm=t.getUTCMonth()+1;
+  const day=dd>=endOfM(y,m)?endOfM(ty,tm):Math.min(dd,endOfM(ty,tm));   // konec měsíce zůstane koncem měsíce
+  return ty+'-'+String(tm).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+}
+const recurDaysLeft = r => Math.round((Date.parse(String(r.recurUntil).slice(0,10)+'T00:00:00Z')-Date.parse(localDay()+'T00:00:00Z'))/864e5);
+const recurDue = r => !!r.recur && RECUR_MONTHS[r.recur] && /^\d{4}-\d{2}-\d{2}/.test(String(r.recurUntil||'')) && !r.bo && r.status!=='zamítnuto'
+  && recurDaysLeft(r)<=recurLead(r.recur) && !rows.some(x=>x.recurFrom===r._id);
+const recurBadge = r => (r.recur||r.recurFrom)?`<div style="margin-top:3px"><span class="badge b-blue" style="font-size:9.5px;white-space:normal" title="${r.recur?'Pravidelný požadavek ('+esc(recurLabel(r.recur).toLowerCase())+'), platí do '+esc(dateCz(r.recurUntil)):'Vznikl automaticky z '+esc(r.recurFromNo||'')}">🔁 ${r.recur?esc(recurLabel(r.recur))+' do '+esc(dateCz(r.recurUntil)):'z '+esc(r.recurFromNo||'')}</span></div>`:'';
+const recurBusy=new Set(); let recurNoPerm=false;
+async function recurSweep(){
+  if(!me || !dataReady || isNakupRO() || recurNoPerm) return;
+  const edit=P().edit;
+  const todo=rows.filter(r=>recurDue(r) && !recurBusy.has(r._id) && (edit||r.author===me.uid));
+  for(const r of todo){
+    recurBusy.add(r._id);
+    try{
+      const nid='rc_'+r._id;
+      if((await getDoc(doc(db,'requests',nid))).exists()) continue;
+      const n=RECUR_MONTHS[r.recur];
+      const until=addMonthsStr(r.recurUntil,n);
+      let datum=''; if(r.datum){ const d=addMonthsStr(r.datum,n); if(d>=localDay()) datum=d; }
+      const poradove=r.servis?nextSpNumber():await nextNumber();
+      const rec={}; RECUR_COPY.forEach(k=>{ if(r[k]!==undefined) rec[k]=r[k]; });
+      Object.assign(rec,{poradove,status:'nový',author:r.author,authorName:r.authorName||'',authorEmail:r.authorEmail||'',created:today(),createdTs:serverTimestamp(),
+        approvedBy:null,approvedAt:null,datum,newStock:false,recur:r.recur,recurUntil:until,recurFrom:r._id,recurFromNo:r.poradove||'',
+        hist:[`${today()} · automaticky · vytvořeno z ${r.poradove||'—'} (pravidelný požadavek – ${recurLabel(r.recur).toLowerCase()}, platí do ${dateCz(until)})`]});
+      await setDoc(doc(db,'requests',nid),rec);
+      toast(`Pravidelný požadavek: vytvořen ${poradove} (navazuje na ${r.poradove||'—'}).`,'ok');
+    }catch(e){
+      console.warn('Pravidelný požadavek',r.poradove,e);
+      if(e&&e.code==='permission-denied') recurNoPerm=true;
+    }
+  }
+}
 const spClosing=new Set();
 async function spSweep(){
   if(!me || !P().edit || isNakupRO()) return;
@@ -1621,7 +1670,7 @@ async function spSweep(){
 let spWarned=false;
 function spTick(){
   if(!me || !dataReady) return;
-  spSweep();
+  spSweep(); recurSweep();
   if(spWarned || editing || nakupBlocked() || isNakupRO()) return;
   const mine=rows.filter(r=>spLate(r) && r.author===me.uid);
   if(!mine.length) return;
@@ -2027,6 +2076,9 @@ function modalView(){
       ${r.bo?'':wrap('stroj',machineSelect(r))}
       ${(!r.bo&&!isNew)?boField(r):''}
       ${wrapL('datum','Předpokládané datum dodání',`<input id="e-datum" type="date" value="${esc(r.datum)}" ${r.servis?`min="${localDay()}"`:''} ${datumLock?'disabled title="Po vložení PO může termín dodání měnit jen skladník nebo administrátor."':''}>${datumLock?'<span class="muted" style="font-size:11px">Po vložení PO mění jen skladník nebo administrátor.</span>':''}`,'',!!r.servis)}
+      ${r.bo?'':wrapL('recur','Pravidelný požadavek',`<select id="e-recur">${RECUR_OPTS.map(o=>`<option value="${o[0]}" ${(r.recur||'')===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select>`,'',false)}
+      ${r.bo?'':wrapL('recurUntil','Pravidelný: platí do',`<input id="e-recuntil" type="date" value="${esc(r.recurUntil)}"><span class="muted" style="font-size:11px">Před koncem (14 dní u měsíčního, 20 dní u delších období) se sám založí další požadavek.</span>`,'',false)}
+
       ${r.bo||r.servis?'':`<div class="stockbox" ${exOn?'style="opacity:.45" title="U existující skladové položky se nová nezakládá"':''}><input type="checkbox" id="e-newstock" ${stockOn?'checked':''} ${exOn?'disabled':''}><label for="e-newstock">Založit jako novou skladovou položku?</label></div>`}
       ${stockOn?`${wrap('min',`<input id="e-min" type="number" min="0" step="1" value="${esc(r.min)}">`,'span2')}
       ${wrap('max',`<input id="e-max" type="number" min="0" step="1" value="${esc(r.max)}">`,'span2')}`:''}
@@ -2052,6 +2104,8 @@ function modalView(){
       ${roL('CostCenter',ccLabel(r.costcenter))}
       <div class="f"><label>Linka / stroj</label><div class="ro">${r.usek?esc(r.usek)+(r.stroj?' · '+esc(r.stroj):''):'<span class="muted">—</span>'}</div></div>
       ${roL('Předpokládané datum dodání',dateCz(r.datum))}
+      ${r.recur?roL('Pravidelný požadavek',recurLabel(r.recur)+', platí do '+dateCz(r.recurUntil),'span2'):''}
+      ${r.recurFrom?roL('Vznikl automaticky z',r.recurFromNo||''):''}
       ${(r.newStock||(Number(r.min)||0)>0||(Number(r.max)||0)>0)?`<div class="f"><label>MIN / MAX skladem</label><div class="ro">${(r.min||0)} / ${(r.max||0)}</div></div>`:''}
       ${r.servis?'<div class="f"><label>Servis</label><div class="ro">✔ Servis-služba</div></div>':''}
       <div class="f span2"><label>URL odkaz</label><div class="ro">${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a>`:'<span class="muted">—</span>'}</div></div>
@@ -2636,10 +2690,11 @@ function collect(){
   const set={status:g('e-status'),typ:g('e-typ'),sklad:g('e-sklad'),popis:g('e-popis'),duvod:g('e-duvod'),priorita:g('e-priorita'),
     mnozstvi:gnum('e-mnozstvi'),jednotka:g('e-jednotka'),cena:gnum('e-cena'),mena:g('e-mena'),dodavatel:g('e-dodavatel'),vyrobce:g('e-vyrobce'),
     ucet:g('e-ucet'),costcenter:g('e-costcenter'),usek:g('e-usek'),stroj:g('e-stroj'),datum:g('e-datum'),
-    boId:g('e-boid'),
+    boId:g('e-boid'), recur:g('e-recur'), recurUntil:g('e-recuntil'),
     nCode:g('e-ncode'),fCode:g('e-fcode'),
     min:gnum('e-min'),max:gnum('e-max'),url:g('e-url'),notifyEmail:g('e-notify'),poznamka:g('e-poznamka')};
   Object.keys(set).forEach(k=>{if(set[k]!==undefined)editing[k]=set[k];});
+  if(editing.recur==='') editing.recurUntil='';
   const ns=document.getElementById('e-newstock'); if(ns) editing.newStock=ns.checked;
   const sv=document.getElementById('e-servis'); if(sv) editing.servis=sv.checked;
   if(editing.servis) editing.sklad='';   // servis nemá skladové číslo (ani TXT)
@@ -2689,6 +2744,8 @@ function validate(){
   if(editing.bo){ if(!String(editing.nCode||'').trim()) errs.nCode='Povinné pole'; if(!String(editing.fCode||'').trim()) errs.fCode='Povinné pole'; }   // každá BO musí mít N-code a F-code
   // termín servisu nesmí být v minulosti; hlídá se u nového, nově servisního nebo změněného data (starší servis jde dál uložit)
   if(editing.servis && !editing.bo && editing.datum && editing.datum<localDay()){ const old=rows.find(x=>x._id===editing._id); if(!old || !old.servis || old.datum!==editing.datum) errs.datum='Datum nesmí být v minulosti'; }
+  if(editing.recur && !editing.recurUntil) errs.recurUntil='Doplň, do kdy požadavek platí';
+  else if(editing.recur && editing.recurUntil<localDay()){ const o=rows.find(x=>x._id===editing._id); if(!o||o.recurUntil!==editing.recurUntil) errs.recurUntil='Datum nesmí být v minulosti'; }
   if(editing.url&&!/^https?:\/\//i.test(editing.url))errs.url='Odkaz musí začínat http:// nebo https://';
   if(editing.min&&editing.max&&Number(editing.min)>Number(editing.max))errs.max='MAX musí být ≥ MIN';
   return Object.keys(errs).length===0;
@@ -4091,7 +4148,7 @@ async function act(a,v,el,ev){
       if(editing.newStock===undefined) editing.newStock=(Number(editing.min)||0)>0||(Number(editing.max)||0)>0;
       modalTab='pozadavek'; pendingFiles=[]; recvEdit=false; supEdit=false; uploadBusy=false; errs={};footMsg='';break;}
     case 'dup':{const s=rows.find(r=>r._id===v);
-      editing=Object.assign(JSON.parse(JSON.stringify(s)),{_id:null,poradove:'',boId:'',status:'nový',datum:'',approvedBy:null,approvedAt:null,hist:[],files:[]});
+      editing=Object.assign(JSON.parse(JSON.stringify(s)),{_id:null,poradove:'',boId:'',status:'nový',datum:'',recur:'',recurUntil:'',recurFrom:'',recurFromNo:'',approvedBy:null,approvedAt:null,hist:[],files:[]});
       if(editing.newStock===undefined) editing.newStock=(Number(editing.min)||0)>0||(Number(editing.max)||0)>0;
       modalTab='pozadavek'; pendingFiles=[]; recvEdit=false; supEdit=false; uploadBusy=false; errs={};footMsg='';break;}
 
