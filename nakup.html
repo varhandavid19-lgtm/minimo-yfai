@@ -1664,22 +1664,39 @@ function ppView(){
   const cand=q?rows.filter(r=>!r.bo && !r.recur && r.status!=='zamítnuto' && [r.poradove,r.popis,r.duvod,r.dodavatel,r.reqNo,r.orderNo].some(x=>String(x||'').toLowerCase().includes(q)))
     .sort((a,b)=>String(b.created||'').localeCompare(String(a.created||''))).slice(0,8):[];
   const money=r=>(Number(r.cena)||0)?num(total(r))+' '+esc(r.mena):'<span class="muted">bez ceny</span>';
-  return `<div class="overlay" style="padding-top:84px"><div class="modal" style="width:min(1300px,92vw);height:calc(100vh - 116px)">
+  const okDate=r=>/^\d{4}-\d{2}-\d{2}/.test(String(r.recurUntil||''));
+  const soon=list.filter(r=>okDate(r)&&recurDaysLeft(r)<=recurLead(r.recur)+30).length;
+  const yearEur=list.reduce((s,r)=>s+(Number(totalEur(r))||0)*12/(RECUR_MONTHS[r.recur]||12),0);
+  const tile=(lbl,val,sub,col)=>`<div style="flex:1;min-width:180px;background:#fff;border:1px solid #dfe6ee;border-left:4px solid ${col};border-radius:10px;padding:10px 14px"><div style="font-size:10.5px;font-weight:700;letter-spacing:.04em;color:#6b7a8c;text-transform:uppercase">${lbl}</div><div style="font-size:24px;font-weight:700;color:#12335f;line-height:1.25">${val}</div><div class="muted" style="font-size:11px">${sub}</div></div>`;
+  const when=r=>{
+    if(!okDate(r)) return '<span class="badge b-red">chybí datum</span>';
+    const left=recurDaysLeft(r)-recurLead(r.recur);
+    if(left<=0) return '<span class="badge b-amber" title="Založí se při dalším otevření portálu">⏳ teď</span>';
+    return `<b>${esc(dateCz(ppNextDay(r)))}</b><div class="muted" style="font-size:11px">za ${left} ${left===1?'den':(left>=2&&left<=4?'dny':'dní')}</div>`;
+  };
+  const card=(inner)=>`<div style="background:#f7f9fc;border:1px solid #dfe6ee;border-radius:12px;padding:14px 16px;margin-top:16px">${inner}</div>`;
+  const h=t=>`<div style="font-size:13px;font-weight:700;color:#12335f;margin-bottom:10px">${t}</div>`;
+  return `<div class="overlay" style="padding-top:84px"><div class="modal" style="width:min(1250px,92vw);height:calc(100vh - 116px)">
     <h3>🔁 Správa PP <span style="font-weight:400;opacity:.8;font-size:12px">pravidelné platby — požadavky, které se sami zakládají</span><button class="x" data-a="pp-close">✕</button></h3>
     <div class="modalbody">
-      <div class="notice" style="margin:0 0 12px">Před koncem platnosti (<b>14 dní</b> u měsíčního, <b>20 dní</b> u delších období) se sám založí další požadavek ve stavu <b>nový</b>, se stejným zadavatelem a cenou. Děje se při otevření portálu.</div>
-      <div class="ireq-h" style="margin-bottom:6px">Aktivní pravidelné platby (${list.length})${ro?'':` <span class="r"><button class="btn-primary" data-a="pp-new">+ Nová pravidelná platba</button></span>`}</div>
-      ${list.length?`<div class="tblwrap"><table><thead><tr><th class="no-sort">Č. požadavku</th><th class="no-sort">Popis</th><th class="no-sort">Dodavatel</th><th class="no-sort">Období</th><th class="no-sort">Platí do</th><th class="no-sort">Další se založí</th><th class="no-sort">Cena</th><th class="no-sort">Stav</th><th class="no-sort"></th></tr></thead><tbody>
-        ${list.map(r=>`<tr><td style="white-space:nowrap"><b>${esc(r.poradove||'—')}</b></td><td style="white-space:normal;max-width:300px">${esc(String(r.popis||r.duvod||'').slice(0,100))}</td><td>${esc(r.dodavatel||'—')}</td><td>${esc(recurLabel(r.recur))}</td><td style="white-space:nowrap">${esc(dateCz(r.recurUntil))}</td><td style="white-space:nowrap">${/^\d{4}-\d{2}-\d{2}/.test(String(r.recurUntil||''))?(recurDaysLeft(r)<=recurLead(r.recur)?'<b style="color:#c0392b">při otevření portálu</b>':esc(dateCz(ppNextDay(r)))):'<span class="muted">chybí datum</span>'}</td><td class="num">${money(r)}</td><td>${esc(statusLabel(r.status))}</td>
-        <td style="white-space:nowrap"><button class="rowbtn" data-a="pp-open" data-v="${esc(r._id)}">Otevřít</button>${ro?'':` <button class="rowbtn" data-a="pp-stop" data-v="${esc(r._id)}">Ukončit opakování</button>`}</td></tr>`).join('')}
-        </tbody></table></div>`:`<div class="ireq-empty">Zatím žádná pravidelná platba. Přidej ji tlačítkem <b>+ Nová pravidelná platba</b>, nebo níž z existujícího požadavku.</div>`}
-      ${ro?'':`<div class="ireq-h" style="margin:18px 0 6px">Nastavit existující požadavek jako pravidelný</div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:8px">
-        <div class="f" style="min-width:220px"><label>Najdi požadavek (č., popis, dodavatel, Req.)</label><input type="text" value="${esc(pp.q)}" placeholder="napiš a stiskni Enter" onchange="ppSearch(this.value)"></div>
-        <div class="f"><label>Období</label><select onchange="ppSet('per',this.value)">${RECUR_OPTS.filter(o=>o[0]).map(o=>`<option value="${o[0]}" ${pp.per===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></div>
-        <div class="f"><label>Platí do</label><input type="date" value="${esc(pp.until)}" onchange="ppSet('until',this.value)"></div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:6px">
+        ${tile('Aktivní platby',list.length,'pravidelných požadavků','#2f6fb5')}
+        ${tile('Brzy se založí',soon,'do 30 dní od data založení','#d98a1b')}
+        ${tile('Odhad za rok',num(yearEur)+' €','součet aktivních plateb','#1f9254')}
       </div>
-      ${q?(cand.length?`<div class="tblwrap"><table><tbody>${cand.map(r=>`<tr><td style="white-space:nowrap"><b>${esc(r.poradove||'—')}</b></td><td style="white-space:normal;max-width:360px">${esc(String(r.popis||r.duvod||'').slice(0,100))}</td><td>${esc(r.dodavatel||'—')}</td><td>${esc(statusLabel(r.status))}</td><td class="num">${money(r)}</td><td><button class="rowbtn" data-a="pp-set" data-v="${esc(r._id)}">Nastavit jako pravidelný</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="muted">Nic nenalezeno.</div>'):'<div class="muted">Vyber období a datum „platí do“, pak vyhledej požadavek a klikni na Nastavit.</div>'}`}
+      <div style="font-size:12px;color:#51627a;margin:8px 2px 0">Před koncem platnosti (<b>14 dní</b> u měsíčního, <b>20 dní</b> u delších období) se sám založí další požadavek ve stavu <b>nový</b>, se stejným zadavatelem a cenou. Děje se při otevření portálu.</div>
+      ${card(`<div style="display:flex;align-items:center;margin-bottom:10px"><div style="font-size:13px;font-weight:700;color:#12335f;flex:1">Aktivní pravidelné platby</div>${ro?'':'<button class="btn-primary" data-a="pp-new">+ Nová pravidelná platba</button>'}</div>
+      ${list.length?`<div class="tblwrap" style="background:#fff"><table><thead><tr><th class="no-sort">Č. požadavku</th><th class="no-sort">Popis</th><th class="no-sort">Dodavatel</th><th class="no-sort">Období</th><th class="no-sort">Platí do</th><th class="no-sort">Další se založí</th><th class="no-sort" style="text-align:right">Cena</th><th class="no-sort">Stav</th><th class="no-sort"></th></tr></thead><tbody>
+        ${list.map(r=>`<tr><td style="white-space:nowrap"><b>${esc(r.poradove||'—')}</b></td><td style="white-space:normal;max-width:300px">${esc(String(r.popis||r.duvod||'').slice(0,100))}</td><td>${esc(r.dodavatel||'—')}</td><td><span class="badge b-blue">${esc(recurLabel(r.recur))}</span></td><td style="white-space:nowrap">${esc(dateCz(r.recurUntil))}</td><td style="white-space:nowrap">${when(r)}</td><td class="num" style="white-space:nowrap">${money(r)}</td><td>${badge(r.status,STATUSES)}</td>
+        <td style="white-space:nowrap;text-align:right"><button class="rowbtn" data-a="pp-open" data-v="${esc(r._id)}">Otevřít</button>${ro?'':` <button class="rowbtn" style="color:#c0392b" data-a="pp-stop" data-v="${esc(r._id)}">Ukončit</button>`}</td></tr>`).join('')}
+        </tbody></table></div>`:`<div style="text-align:center;padding:26px 10px;color:#6b7a8c;background:#fff;border:1px dashed #cfd8e3;border-radius:10px"><div style="font-size:28px">🔁</div>Zatím tu není žádná pravidelná platba.<br>Přidej ji tlačítkem <b>+ Nová pravidelná platba</b>, nebo níž z existujícího požadavku.</div>`}`)}
+      ${ro?'':card(`${h('Nastavit existující požadavek jako pravidelný')}
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
+        <div class="f" style="flex:1;min-width:240px"><label>1. Najdi požadavek</label><input type="text" value="${esc(pp.q)}" placeholder="číslo, popis, dodavatel nebo Req. — a stiskni Enter" onchange="ppSearch(this.value)"></div>
+        <div class="f" style="width:150px"><label>2. Období</label><select onchange="ppSet('per',this.value)">${RECUR_OPTS.filter(o=>o[0]).map(o=>`<option value="${o[0]}" ${pp.per===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></div>
+        <div class="f" style="width:170px"><label>3. Platí do</label><input type="date" value="${esc(pp.until)}" onchange="ppSet('until',this.value)"></div>
+      </div>
+      ${q?(cand.length?`<div class="tblwrap" style="background:#fff"><table><tbody>${cand.map(r=>`<tr><td style="white-space:nowrap"><b>${esc(r.poradove||'—')}</b></td><td style="white-space:normal;max-width:360px">${esc(String(r.popis||r.duvod||'').slice(0,100))}</td><td>${esc(r.dodavatel||'—')}</td><td>${badge(r.status,STATUSES)}</td><td class="num" style="white-space:nowrap">${money(r)}</td><td style="text-align:right"><button class="btn-primary" style="padding:5px 12px;font-size:12px" data-a="pp-set" data-v="${esc(r._id)}">Nastavit</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="muted">Nic nenalezeno.</div>'):'<div class="muted" style="font-size:12px">Napiš, co hledáš, vyber období a datum „platí do“ a klikni na <b>Nastavit</b> u požadavku.</div>'}`)}
     </div>
     <div class="foot"><span></span><div class="r"><button class="btn-ghost" data-a="pp-close">Zavřít</button></div></div>
   </div></div>`;
