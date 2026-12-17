@@ -937,7 +937,7 @@ const PO_CONFIRM_DAYS = 3;
 /* Po termínu dodání: JEN stav „PO odesláno“ (odesláno) s termínem dodání (sloupec Dodání) před dneškem.
    U ostatních stavů je termín jen orientační, do filtru nepatří (David, 11/2026). */
 const isOverdue = r => !!r && r.status==='odesláno' && !!r.datum && String(r.datum).slice(0,10) < today();
-const poDateState = r => { if(r.status!=='odesláno' || !r.poSentAt || String(r.datum||'').trim()) return null;
+const poDateState = r => { if(r.recur || r.recurFrom || r.status!=='odesláno' || !r.poSentAt || String(r.datum||'').trim()) return null;
   const due=addWorkdays(r.poSentAt,PO_CONFIRM_DAYS); return {due,late:today()>due}; };
 const fmtSize = b => { b=Number(b)||0; return b<1024?b+' B':(b<1048576?(b/1024).toFixed(0)+' kB':(b/1048576).toFixed(1)+' MB'); };
 const MAX_FILE = 5*1024*1024;   // 5 MB na soubor
@@ -1604,7 +1604,7 @@ const spLate = r => isSp(r) && !['doručeno','zamítnuto','uzavřeno'].includes(
   && /^\d{4}-\d{2}-\d{2}/.test(String(r.datum||'')) && String(r.datum).slice(0,10) < localDay();
 const spDays = r => Math.round((Date.parse(localDay()+'T00:00:00Z')-Date.parse(String(r.datum).slice(0,10)+'T00:00:00Z'))/864e5);
 const spDaysTxt = n => n+' '+(n===1?'den':(n>=2&&n<=4?'dny':'dní'));
-const spBadge = r => isSp(r) && !r.datum && !['doručeno','zamítnuto','uzavřeno'].includes(r.status) && !boDrawn(r) ? '<div style="margin-top:3px"><span class="badge b-red" style="font-size:9.5px;white-space:normal" title="Servis musí mít předpokládané datum dodání">⚠ Chybí datum</span></div>' : spLate(r)?`<div style="margin-top:3px"><span class="badge b-red" style="font-size:9.5px;white-space:normal" title="Termín servisu uplynul a v přílohách není dodací list ani předávací protokol">⚠ Chybí protokol (${spDaysTxt(spDays(r))})</span></div>`:'';
+const spBadge = r => isSp(r) && !r.recur && !r.recurFrom && !r.datum && !['doručeno','zamítnuto','uzavřeno'].includes(r.status) && !boDrawn(r) ? '<div style="margin-top:3px"><span class="badge b-red" style="font-size:9.5px;white-space:normal" title="Servis musí mít předpokládané datum dodání">⚠ Chybí datum</span></div>' : spLate(r)?`<div style="margin-top:3px"><span class="badge b-red" style="font-size:9.5px;white-space:normal" title="Termín servisu uplynul a v přílohách není dodací list ani předávací protokol">⚠ Chybí protokol (${spDaysTxt(spDays(r))})</span></div>`:'';
 /* ---------- Pravidelné požadavky ----------
    Požadavek s volbou „Pravidelný“ (měsíc / čtvrtletí / půlrok / rok) a datem „platí do“. Před koncem platnosti
    (14 dní u měsíčního, 20 dní u delších období) aplikace sama založí následující požadavek: zkopíruje údaje,
@@ -2122,10 +2122,10 @@ function modalView(){
       ${r.bo||r.servis?'':wrapL('vyrobce','Výrobce',`<input id="e-vyrobce" list="vyrobci-list" value="${esc(r.vyrobce)}" placeholder="nepovinné — Hasco, Engel, Wera…"><datalist id="vyrobci-list">${vyrobci.map(m=>`<option value="${esc(m)}"></option>`).join('')}</datalist>`)}
       ${wrap('ucet',`<select id="e-ucet"><option value="">— vyber účet —</option>${cfg.accounts.map(a=>`<option value="${esc(a.code)}" ${r.ucet===a.code?'selected':''}>${esc(accLabel(a.code))}</option>`).join('')}${(r.ucet&&!cfg.accounts.some(a=>a.code===r.ucet))?`<option value="${esc(r.ucet)}" selected>${esc(r.ucet)}</option>`:''}</select>`)}
       ${wrapL('costcenter','CostCenter',`<select id="e-costcenter"><option value="">— nepovinné —</option>${(cfg.costCenters||[]).map(c=>`<option value="${esc(c.code)}" ${r.costcenter===c.code?'selected':''}>${esc(ccLabel(c.code))}</option>`).join('')}${(r.costcenter&&!cc(r.costcenter))?`<option value="${esc(r.costcenter)}" selected>${esc(r.costcenter)}</option>`:''}</select>`)}
-      ${r.bo?'':wrapL('usek','Linka',`<select id="e-usek"><option value="">— vyber linku —</option>${cfg.sections.map(x=>`<option ${r.usek===x.name?'selected':''}>${esc(x.name)}</option>`).join('')}${(r.usek&&!cfg.sections.some(x=>x.name===r.usek))?`<option selected>${esc(r.usek)}</option>`:''}</select>`,'',fld('usek').req)}
-      ${r.bo?'':wrap('stroj',machineSelect(r))}
+      ${(r.bo||r.recur)?'':wrapL('usek','Linka',`<select id="e-usek"><option value="">— vyber linku —</option>${cfg.sections.map(x=>`<option ${r.usek===x.name?'selected':''}>${esc(x.name)}</option>`).join('')}${(r.usek&&!cfg.sections.some(x=>x.name===r.usek))?`<option selected>${esc(r.usek)}</option>`:''}</select>`,'',fld('usek').req)}
+      ${(r.bo||r.recur)?'':wrap('stroj',machineSelect(r))}
       ${(!r.bo&&!isNew)?boField(r):''}
-      ${wrapL('datum','Předpokládané datum dodání',`<input id="e-datum" type="date" value="${esc(r.datum)}" ${r.servis?`min="${localDay()}"`:''} ${datumLock?'disabled title="Po vložení PO může termín dodání měnit jen skladník nebo administrátor."':''}>${datumLock?'<span class="muted" style="font-size:11px">Po vložení PO mění jen skladník nebo administrátor.</span>':''}`,'',!!r.servis)}
+      ${r.recur?'':wrapL('datum','Předpokládané datum dodání',`<input id="e-datum" type="date" value="${esc(r.datum)}" ${r.servis?`min="${localDay()}"`:''} ${datumLock?'disabled title="Po vložení PO může termín dodání měnit jen skladník nebo administrátor."':''}>${datumLock?'<span class="muted" style="font-size:11px">Po vložení PO mění jen skladník nebo administrátor.</span>':''}`,'',!!r.servis)}
       ${(r.bo||!P().edit)?'':wrapL('recur','Pravidelný požadavek',`<select id="e-recur">${RECUR_OPTS.map(o=>`<option value="${o[0]}" ${(r.recur||'')===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select>`,'',false)}
       ${(r.bo||!P().edit)?'':wrapL('recurUntil','Pravidelný: platí do',`<input id="e-recuntil" type="date" value="${esc(r.recurUntil)}"><span class="muted" style="font-size:11px">Před koncem (14 dní u měsíčního, 20 dní u delších období) se sám založí další požadavek.</span>`,'',false)}
 
@@ -2152,8 +2152,8 @@ function modalView(){
       ${r.servis?'':roL('Výrobce',r.vyrobce)}
       ${ro('ucet',accLabel(r.ucet))}
       ${roL('CostCenter',ccLabel(r.costcenter))}
-      <div class="f"><label>Linka / stroj</label><div class="ro">${r.usek?esc(r.usek)+(r.stroj?' · '+esc(r.stroj):''):'<span class="muted">—</span>'}</div></div>
-      ${roL('Předpokládané datum dodání',dateCz(r.datum))}
+      ${r.recur?'':`<div class="f"><label>Linka / stroj</label><div class="ro">${r.usek?esc(r.usek)+(r.stroj?' · '+esc(r.stroj):''):'<span class="muted">—</span>'}</div></div>`}
+      ${r.recur?'':roL('Předpokládané datum dodání',dateCz(r.datum))}
       ${r.recur&&P().edit?roL('Pravidelný požadavek',recurLabel(r.recur)+', platí do '+dateCz(r.recurUntil),'span2'):''}
       ${r.recurFrom&&P().edit?roL('Vznikl automaticky z',r.recurFromNo||''):''}
       ${(r.newStock||(Number(r.min)||0)>0||(Number(r.max)||0)>0)?`<div class="f"><label>MIN / MAX skladem</label><div class="ro">${(r.min||0)} / ${(r.max||0)}</div></div>`:''}
@@ -2781,7 +2781,8 @@ function validate(){
   cfg.fields.forEach(f=>{
     if(!f.req || f.id==='status' || f.id==='popis') return;
     if(editing.bo && ['sklad','vyrobce','usek','stroj'].includes(f.id)) return;   // BO tato pole nemá
-    if(editing.servis && ['sklad','vyrobce','mnozstvi'].includes(f.id)) return;   // servis tato pole nemá
+    if(editing.servis && ['sklad','vyrobce','mnozstvi'].includes(f.id)) return;
+    if(editing.recur && ['usek','stroj','datum'].includes(f.id)) return;   // pravidelná platba nemá linku, stroj ani termín dodání   // servis tato pole nemá
     if((f.id==='min'||f.id==='max') && !editing.newStock) return;   // MIN/MAX se vyžadují jen při zakládání skladové položky
     if(empty(editing[f.id])) errs[f.id]='Povinné pole';
   });
@@ -2789,7 +2790,7 @@ function validate(){
   if(!editing._id && !editing.bo && !editing.servis && !String(editing.sklad||'').trim()) errs.sklad='Vyber Neskladová položka, Servis-služba, nebo Existující skladová položka (a napiš číslo)';
   if(editing.servis && !editing.bo && !(Number(editing.cena)>0)) errs.cena='Povinné pole';   // u servisu je cena povinná
   // u servisu je povinný i termín (kromě případu, kdy ho uživatel po vložení PO nesmí měnit)
-  if(editing.servis && !editing.bo && !editing.datum) errs.datum='Povinné pole';   // servis bez termínu nejde založit ani uložit (ani s přiloženým PO)
+  if(editing.servis && !editing.bo && !editing.recur && !editing.datum) errs.datum='Povinné pole';   // servis bez termínu nejde založit ani uložit (ani s přiloženým PO)
   if((editing.bo||editing.servis) && !String(editing.dodavatel||'').trim()) errs.dodavatel='Povinné pole';   // u BO a servisu je dodavatel povinný
   if(editing.bo){ if(!String(editing.nCode||'').trim()) errs.nCode='Povinné pole'; if(!String(editing.fCode||'').trim()) errs.fCode='Povinné pole'; }   // každá BO musí mít N-code a F-code
   // termín servisu nesmí být v minulosti; hlídá se u nového, nově servisního nebo změněného data (starší servis jde dál uložit)
@@ -4016,6 +4017,7 @@ function bind(){
   document.querySelectorAll('.machchk').forEach(c=>c.onchange=()=>{ const h=document.getElementById('e-stroj'); if(h) h.value=[...document.querySelectorAll('.machchk:checked')].map(x=>x.value).join(', '); });
   // SERVIS se vylučuje s „TXT“ i s „Novou skladovou položkou“: zaškrtnutí jednoho odškrtne druhé
   const ns=document.getElementById('e-newstock'), sv=document.getElementById('e-servis');
+  const rcSel=document.getElementById('e-recur'); if(rcSel) rcSel.onchange=()=>{ collect(); renderKeepScroll(); };
   if(ns)ns.onchange=()=>{ if(ns.checked&&sv) sv.checked=false; collect(); renderKeepScroll(); };
   if(sv)sv.onchange=()=>{ if(sv.checked&&ns) ns.checked=false; const t=document.getElementById('e-txt'); if(sv.checked&&t) t.checked=false; const x=document.getElementById('e-exist'); if(sv.checked&&x) x.checked=false; const n=document.getElementById('e-notify'); if(!sv.checked&&n&&n.value===(editing._id?editing.authorEmail:me.email)) n.value=''; collect(); renderKeepScroll(); };
   const lp=document.getElementById('lg-pass');if(lp)lp.onkeydown=e=>{if(e.key==='Enter')act('login');};
