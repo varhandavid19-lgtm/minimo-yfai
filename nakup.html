@@ -2639,7 +2639,7 @@ function adminView(){
 function dlgView(){
   if(!dlg) return '';
   return `<div class="dlg-wrap"><div class="dlg"><div class="t">${esc(dlg.title)}</div>
-    <div class="c" style="white-space:pre-line">${esc(dlg.text)}${dlg.kind==='prompt'?`<input id="dlg-input" value="${esc(dlg.value||'')}" placeholder="${esc(dlg.placeholder||'')}">`:''}${dlg.kind==='accfix'?accFixView():''}</div>
+    <div class="c" style="white-space:pre-line">${dlg.alert?`<div style="background:#fdecea;border:2px solid #c0392b;color:#c0392b;font-weight:700;font-size:15px;padding:10px 14px;border-radius:8px;margin-bottom:12px;white-space:normal">❗ ${esc(dlg.alert)}</div>`:''}${esc(dlg.text)}${dlg.kind==='prompt'?`<input id="dlg-input" value="${esc(dlg.value||'')}" placeholder="${esc(dlg.placeholder||'')}">`:''}${dlg.kind==='accfix'?accFixView():''}</div>
     <div class="b">${dlg.kind!=='info'?`<button class="btn-ghost" data-a="dlg-no">${esc(dlg.no||'Zrušit')}</button>`:''}
       <button class="${dlg.danger?'btn-danger':'btn-primary'}" data-a="dlg-yes">${esc(dlg.ok||'Potvrdit')}</button></div></div></div>`;
 }
@@ -3065,7 +3065,7 @@ async function handleFilesBase(fileList,cat){
   let lateDl=false;
   if(cat==='po' && !isSp(cur) && !cur.bo && (cur.files||[]).some(f=>f.cat==='dodaci') && !cur.receivedDate && cur.status!=='zamítnuto'){
     lateDl=true; keepForm();
-    await info('Tento požadavek už byl dodán — v přílohách je dodací list.\n\nPO se vkládá až dodatečně. Je nutné objednávku zapříjmovat (doplnit přijaté množství a datum příjmu).\n\nPo potvrzení se PO nahraje jako obvykle.',{title:'Už dodáno — zapříjmovat'});
+    await info('PO se vkládá až dodatečně. Je nutné objednávku zapříjmovat (doplnit přijaté množství a datum příjmu).\n\nPo potvrzení se PO nahraje jako obvykle.',{title:'Už dodáno — zapříjmovat',alert:'Tento požadavek už byl dodán — v přílohách je dodací list.'});
   }
   // PO: vyčíst číslo nabídky — prázdné pole NABÍDKA doplnit, vyplněné zkontrolovat
   let fillOffer='', poQ=null, offerSrc='z PO';
