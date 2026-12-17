@@ -1198,7 +1198,8 @@ function shell(){
   <main${tab==='dodavatele'?' class="dod-main"':''}>${tab==='dodavatele'?'':tab==='bo'?boView():tab==='admin'?adminView():(tab==='analytika'&&P().admin?anaView():listView())}</main>
   ${editing?modalView():''}
   ${importState?importView():''}
-  ${impReq?ireqView():''}`;
+  ${impReq?ireqView():''}
+  ${pp?ppView():''}`;
 }
 
 /* ---------- seznam ---------- */
@@ -1650,6 +1651,38 @@ async function recurSweep(){
       if(e&&e.code==='permission-denied') recurNoPerm=true;
     }
   }
+}
+/* ---------- Správa PP (pravidelné platby) ---------- */
+let pp=null;   // okno „Správa PP“: {q, per, until}
+window.ppSet=(k,v)=>{ if(pp) pp[k]=v; };
+window.ppSearch=v=>{ if(pp){ pp.q=v; render(); } };
+const ppActive = () => rows.filter(r=>r.recur && !r.bo && r.status!=='zamítnuto' && !rows.some(x=>x.recurFrom===r._id))
+  .sort((a,b)=>String(a.recurUntil||'9').localeCompare(String(b.recurUntil||'9')));
+const ppNextDay = r => { const d=new Date(String(r.recurUntil).slice(0,10)+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()-recurLead(r.recur)); return d.toISOString().slice(0,10); };
+function ppView(){
+  const list=ppActive(), q=(pp.q||'').trim().toLowerCase(), ro=isNakupRO();
+  const cand=q?rows.filter(r=>!r.bo && !r.recur && r.status!=='zamítnuto' && [r.poradove,r.popis,r.duvod,r.dodavatel,r.reqNo,r.orderNo].some(x=>String(x||'').toLowerCase().includes(q)))
+    .sort((a,b)=>String(b.created||'').localeCompare(String(a.created||''))).slice(0,8):[];
+  const money=r=>(Number(r.cena)||0)?num(total(r))+' '+esc(r.mena):'<span class="muted">bez ceny</span>';
+  return `<div class="overlay" style="padding-top:84px"><div class="modal" style="width:min(1300px,92vw);height:calc(100vh - 116px)">
+    <h3>🔁 Správa PP <span style="font-weight:400;opacity:.8;font-size:12px">pravidelné platby — požadavky, které se sami zakládají</span><button class="x" data-a="pp-close">✕</button></h3>
+    <div class="modalbody">
+      <div class="notice" style="margin:0 0 12px">Před koncem platnosti (<b>14 dní</b> u měsíčního, <b>20 dní</b> u delších období) se sám založí další požadavek ve stavu <b>nový</b>, se stejným zadavatelem a cenou. Děje se při otevření portálu.</div>
+      <div class="ireq-h" style="margin-bottom:6px">Aktivní pravidelné platby (${list.length})${ro?'':` <span class="r"><button class="btn-primary" data-a="pp-new">+ Nová pravidelná platba</button></span>`}</div>
+      ${list.length?`<div class="tblwrap"><table><thead><tr><th class="no-sort">Č. požadavku</th><th class="no-sort">Popis</th><th class="no-sort">Dodavatel</th><th class="no-sort">Období</th><th class="no-sort">Platí do</th><th class="no-sort">Další se založí</th><th class="no-sort">Cena</th><th class="no-sort">Stav</th><th class="no-sort"></th></tr></thead><tbody>
+        ${list.map(r=>`<tr><td style="white-space:nowrap"><b>${esc(r.poradove||'—')}</b></td><td style="white-space:normal;max-width:300px">${esc(String(r.popis||r.duvod||'').slice(0,100))}</td><td>${esc(r.dodavatel||'—')}</td><td>${esc(recurLabel(r.recur))}</td><td style="white-space:nowrap">${esc(dateCz(r.recurUntil))}</td><td style="white-space:nowrap">${/^\d{4}-\d{2}-\d{2}/.test(String(r.recurUntil||''))?(recurDaysLeft(r)<=recurLead(r.recur)?'<b style="color:#c0392b">při otevření portálu</b>':esc(dateCz(ppNextDay(r)))):'<span class="muted">chybí datum</span>'}</td><td class="num">${money(r)}</td><td>${esc(statusLabel(r.status))}</td>
+        <td style="white-space:nowrap"><button class="rowbtn" data-a="pp-open" data-v="${esc(r._id)}">Otevřít</button>${ro?'':` <button class="rowbtn" data-a="pp-stop" data-v="${esc(r._id)}">Ukončit opakování</button>`}</td></tr>`).join('')}
+        </tbody></table></div>`:`<div class="ireq-empty">Zatím žádná pravidelná platba. Přidej ji tlačítkem <b>+ Nová pravidelná platba</b>, nebo níž z existujícího požadavku.</div>`}
+      ${ro?'':`<div class="ireq-h" style="margin:18px 0 6px">Nastavit existující požadavek jako pravidelný</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:8px">
+        <div class="f" style="min-width:220px"><label>Najdi požadavek (č., popis, dodavatel, Req.)</label><input type="text" value="${esc(pp.q)}" placeholder="napiš a stiskni Enter" onchange="ppSearch(this.value)"></div>
+        <div class="f"><label>Období</label><select onchange="ppSet('per',this.value)">${RECUR_OPTS.filter(o=>o[0]).map(o=>`<option value="${o[0]}" ${pp.per===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></div>
+        <div class="f"><label>Platí do</label><input type="date" value="${esc(pp.until)}" onchange="ppSet('until',this.value)"></div>
+      </div>
+      ${q?(cand.length?`<div class="tblwrap"><table><tbody>${cand.map(r=>`<tr><td style="white-space:nowrap"><b>${esc(r.poradove||'—')}</b></td><td style="white-space:normal;max-width:360px">${esc(String(r.popis||r.duvod||'').slice(0,100))}</td><td>${esc(r.dodavatel||'—')}</td><td>${esc(statusLabel(r.status))}</td><td class="num">${money(r)}</td><td><button class="rowbtn" data-a="pp-set" data-v="${esc(r._id)}">Nastavit jako pravidelný</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="muted">Nic nenalezeno.</div>'):'<div class="muted">Vyber období a datum „platí do“, pak vyhledej požadavek a klikni na Nastavit.</div>'}`}
+    </div>
+    <div class="foot"><span></span><div class="r"><button class="btn-ghost" data-a="pp-close">Zavřít</button></div></div>
+  </div></div>`;
 }
 const spClosing=new Set();
 async function spSweep(){
@@ -4026,7 +4059,7 @@ function syncTopScroll(){
 }
 
 const WRITE_ACTIONS=new Set(['new','bo-close','bo-bulk','bo-add','bo-ship','bo-ship-ok','bo-ship-del','bo-remove','new-bo','offer-read','save','del','dup','poptat','approve','reject','mgr-apply','mgr-receive','recv-save','sup-save','upload-file','del-file','import-file','import-confirm',
-  'ireq-open','ireq-file','ireq-create',
+  'ireq-open','ireq-file','ireq-create','pp-set','pp-stop','pp-new',
   'add-sec','del-sec','add-mach','del-mach','add-acc','del-acc','acc-name','add-cc','del-cc','cc-name','save-rates','req',
   'user-role','user-name','user-email','user-phone','user-team']);
 async function act(a,v,el,ev){
@@ -4075,7 +4108,24 @@ async function act(a,v,el,ev){
     case 'sp-remind': spRemind(); return;
     case 'pc-ok': await pcConfirm(v); return;
     case 'author-edit': authorEditOpen(v); return;
-    case 'pp-manage': if(!P().edit)return; await info('Správa PP se teprve připravuje.',{title:'Správa PP'}); return;
+    case 'pp-manage': if(!P().edit)return; pp={q:'',per:'month',until:''}; break;
+    case 'pp-close': pp=null; break;
+    case 'pp-open': pp=null; return act('open',v);
+    case 'pp-new': if(!P().edit)return; pp=null; editing=blankRequest(); editing.recur='month';
+      modalTab='pozadavek'; pendingFiles=[]; recvEdit=false; supEdit=false; uploadBusy=false; errs={};footMsg='';break;
+    case 'pp-set':{ const r=rows.find(x=>x._id===v); if(!r||!P().edit||!pp) return;
+      if(!pp.until){ toast('Doplň, do kdy požadavek platí.','err'); return; }
+      if(pp.until<localDay()){ toast('Datum „platí do“ nesmí být v minulosti.','err'); return; }
+      const hist=(r.hist||[]).concat(`${today()} · ${me.name} · nastaveno jako pravidelný požadavek (${recurLabel(pp.per).toLowerCase()}, platí do ${dateCz(pp.until)})`);
+      try{ await updateDoc(doc(db,'requests',v),{recur:pp.per,recurUntil:pp.until,hist}); Object.assign(r,{recur:pp.per,recurUntil:pp.until,hist}); toast(`${r.poradove} je teď pravidelný požadavek.`,'ok'); pp.q=''; }
+      catch(e){ toast('Uložení selhalo: '+e.message,'err'); }
+      break;}
+    case 'pp-stop':{ const r=rows.find(x=>x._id===v); if(!r||!P().edit) return;
+      if(!await askYes(`Ukončit opakování u ${r.poradove}? Další požadavek se už sám nezaloží.`,{title:'Ukončit pravidelnou platbu',ok:'Ukončit',danger:true})) return;
+      const hist=(r.hist||[]).concat(`${today()} · ${me.name} · ukončeno opakování (pravidelný požadavek)`);
+      try{ await updateDoc(doc(db,'requests',v),{recur:'',recurUntil:'',hist}); Object.assign(r,{recur:'',recurUntil:'',hist}); toast('Opakování ukončeno.','ok'); }
+      catch(e){ toast('Uložení selhalo: '+e.message,'err'); }
+      break;}
     case 'toggle-manage': if(!P().edit)return; manage.on=!manage.on; if(!manage.on) mgrSel.clear(); break;
     /* --- Hromadné schválení (Approver / Warehouse Admin / Super Admin) --- */
     case 'apr-selrow': if(!P().approve)return; if(el.checked) aprSel.add(v); else aprSel.delete(v); break;
