@@ -949,3 +949,4 @@ ze Supplier listu z QAD, u kterých ho jde poptat — s DIČ (kopírování), č
 - Pravidelné požadavky vidí a nastavuje jen ten, kdo vidí Správu BO (`P().edit`: skladník, administrátor): pole ve formuláři, štítek 🔁 i filtr. Zadavatel je nevidí (automatické zakládání ale běží dál).
 - Tlačítko **Správa PP** (jen `P().edit`) otevře okno `ppView()` (stav `pp`): seznam aktivních pravidelných plateb (poslední v řadě, bez následovníka) s datem založení dalšího, akce Otevřít / Ukončit opakování, + Nová pravidelná platba, a vyhledání existujícího požadavku s nastavením období a platnosti (`pp-set`).
 - Pravidelná platba (`recur` vyplněno) nemá pole Linka, Stroj/pod-úsek ani Předpokládané datum dodání (skryté ve formuláři i detailu, nevyžadují se, SP nehlásí „Chybí datum“, nepočítá se do filtru „doplnit datum dodání“). Přepnutí volby na „— ne —“ pole vrátí.
+- Pravidelná platba má pole N-code a F-code (povinná jako u BO) a při automatickém založení se kopírují dál.

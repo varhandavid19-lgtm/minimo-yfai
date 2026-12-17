@@ -1612,7 +1612,7 @@ const spBadge = r => isSp(r) && !r.recur && !r.recurFrom && !r.datum && !['doru�
    zadavatel zakládá své, uživatel s právem editace všechny. Následovník má pevné id rc_<id původního>, takže vznikne jen jednou. */
 const RECUR_OPTS=[['','— ne —'],['month','Měsíc'],['quarter','Čtvrtletí'],['half','Půlrok'],['year','Rok']];
 const RECUR_MONTHS={month:1,quarter:3,half:6,year:12};
-const RECUR_COPY=['typ','sklad','popis','duvod','priorita','mnozstvi','jednotka','cena','mena','dodavatel','vyrobce','ucet','costcenter','usek','stroj','url','notifyEmail','poznamka','servis','supplierNo','supplierIco','supplierDue','supplierEmail','supplierEmailAt','poEmail'];
+const RECUR_COPY=['typ','sklad','popis','duvod','priorita','mnozstvi','jednotka','cena','mena','dodavatel','vyrobce','ucet','costcenter','usek','stroj','url','notifyEmail','poznamka','servis','nCode','fCode','supplierNo','supplierIco','supplierDue','supplierEmail','supplierEmailAt','poEmail'];
 const recurLead = k => k==='month'?14:20;
 const recurLabel = k => (RECUR_OPTS.find(o=>o[0]===k)||['',''])[1];
 function addMonthsStr(d,n){
@@ -2112,7 +2112,7 @@ function modalView(){
       <div class="f"><label>Pořadové číslo</label><div class="ro">${isNew?`<span class="muted">přidělí se po uložení${r.bo?' (BO-rok-9000)':r.servis?' (SP-rok-10000)':''}</span>`:esc(r.poradove)}</div></div>
       ${wrap('priorita',`<select id="e-priorita">${PRIORITIES.map(p=>`<option ${r.priorita===p.k?'selected':''}>${p.k}</option>`).join('')}</select>`)}
       ${wrapL('popis',r.servis?'Popis servisu':'Popis položky',`<textarea id="e-popis" rows="2" placeholder="${r.servis?'V čem servis spočívá (např. výměna chladicího kompresoru)':'Stručně co to je (např. lineární vedení 20 mm)'}">${esc(r.popis)}</textarea>`,r.bo?'span2':'span4',false)}
-      ${r.bo?wrapL('nCode','N-code',`<input id="e-ncode" value="${esc(r.nCode||'')}">`,'',true)+wrapL('fCode','F-code',`<input id="e-fcode" value="${esc(r.fCode||'')}">`,'',true):''}
+      ${(r.bo||r.recur)?wrapL('nCode','N-code',`<input id="e-ncode" value="${esc(r.nCode||'')}">`,'',true)+wrapL('fCode','F-code',`<input id="e-fcode" value="${esc(r.fCode||'')}">`,'',true):''}
       ${wrapL('duvod','Důvod objednání',`<textarea id="e-duvod" rows="2" placeholder="${r.servis?'Proč volíme externí servis (např. opravu nezvládne vlastní údržba, je nutný autorizovaný technik výrobce)':'Proč to objednáváme (např. výměna po havárii na Slush02)'}">${esc(r.duvod)}</textarea>`,'span4',true)}
       ${r.bo||r.servis?'':wrap('mnozstvi',`<div class="inline"><input id="e-mnozstvi" type="number" min="0" step="0.01" value="${esc(r.mnozstvi)}"><select id="e-jednotka" style="max-width:80px">${['ks','m','kg'].map(u=>`<option ${(r.jednotka||'ks')===u?'selected':''}>${u}</option>`).join('')}</select></div>`)}
       ${wrapL('cena',r.bo?'Výše budgetu':r.servis?'Cena':'Cena / ks (pokud ji známe)',`<div class="inline"><input id="e-cena" type="number" min="0" step="0.01" value="${esc(r.cena)}" placeholder="${r.bo?'částka budgetu':r.servis?'cena servisu':'Neznám'}"><select id="e-mena" style="max-width:80px">${['CZK','EUR','USD'].map(m=>`<option ${r.mena===m?'selected':''}>${m}</option>`).join('')}</select></div>`,r.bo?'span2':'',!!r.servis)}
@@ -2142,7 +2142,7 @@ function modalView(){
       ${r.servis?'':ro('sklad',r.sklad)}
       <div class="f"><label>Priorita</label><div class="ro">${badge(r.priorita,PRIORITIES)}</div></div>
       ${roL(r.servis?'Popis servisu':'Popis položky',r.popis,r.bo?'span2':'span4')}
-      ${r.bo?roL('N-code',r.nCode)+roL('F-code',r.fCode):''}
+      ${(r.bo||r.recur)?roL('N-code',r.nCode)+roL('F-code',r.fCode):''}
       ${roL('Důvod objednání',r.duvod,'span4')}
       ${r.servis?'':ro('mnozstvi',(r.mnozstvi!==''&&r.mnozstvi!=null)?(r.mnozstvi+' '+(r.jednotka||'ks')):'')}
       <div class="f"><label>${r.servis?'Cena':'Cena / ks'}</label><div class="ro">${(Number(r.cena)||0)?num(r.cena)+' '+esc(r.mena):'<span class="muted">bez ceny</span>'}</div></div>
@@ -2792,7 +2792,7 @@ function validate(){
   // u servisu je povinný i termín (kromě případu, kdy ho uživatel po vložení PO nesmí měnit)
   if(editing.servis && !editing.bo && !editing.recur && !editing.datum) errs.datum='Povinné pole';   // servis bez termínu nejde založit ani uložit (ani s přiloženým PO)
   if((editing.bo||editing.servis) && !String(editing.dodavatel||'').trim()) errs.dodavatel='Povinné pole';   // u BO a servisu je dodavatel povinný
-  if(editing.bo){ if(!String(editing.nCode||'').trim()) errs.nCode='Povinné pole'; if(!String(editing.fCode||'').trim()) errs.fCode='Povinné pole'; }   // každá BO musí mít N-code a F-code
+  if(editing.bo||editing.recur){ if(!String(editing.nCode||'').trim()) errs.nCode='Povinné pole'; if(!String(editing.fCode||'').trim()) errs.fCode='Povinné pole'; }   // každá BO musí mít N-code a F-code
   // termín servisu nesmí být v minulosti; hlídá se u nového, nově servisního nebo změněného data (starší servis jde dál uložit)
   if(editing.servis && !editing.bo && editing.datum && editing.datum<localDay()){ const old=rows.find(x=>x._id===editing._id); if(!old || !old.servis || old.datum!==editing.datum) errs.datum='Datum nesmí být v minulosti'; }
   if(editing.recur && !editing.recurUntil) errs.recurUntil='Doplň, do kdy požadavek platí';
