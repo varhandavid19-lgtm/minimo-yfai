@@ -1835,7 +1835,7 @@ function dlrView(){
     <div style="margin-top:12px;padding-top:10px;border-top:1px solid #e3e8ef"><label style="font-size:12px;color:#51627a">Přidat požadavek ručně (č. požadavku, popis, PL, dodavatel)
       <input type="text" id="dlr-q" value="${esc(dlr.q||'')}" placeholder="hledat a stisknout Enter" style="width:100%"></label>
       ${found.map(r=>`<div style="display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #eef1f5;font-size:12.5px"><b>${esc(r.poradove)}</b><span style="flex:1">${esc(String(r.popis||'').slice(0,70))}</span>${badge(r.status,STATUSES)}<button class="btn-ghost" data-a="dlr-add" data-v="${esc(r._id)}">+ Přidat</button></div>`).join('')}</div>`;
-  return `<div class="overlay" style="padding-top:36px"><div class="modal dlr-win" style="width:min(1760px,97vw);height:calc(100vh - 56px)">
+  return `<div class="overlay" style="padding-top:84px"><div class="modal dlr-win" style="width:min(1760px,97vw);height:calc(100vh - 100px)">
     <h3>📦 Příjem dodacích listů <span style="font-weight:400;opacity:.8;font-size:12px">sken dodacího listu → AI přečte → najdou se požadavky → označíte doručeno</span><button class="x" data-a="dlr-close">✕</button></h3>
     <div class="modalbody"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:18px;align-items:start">
       <div><div class="ireq-h">1️⃣ Dodací list — přečtené údaje</div>${left}${data}</div>
