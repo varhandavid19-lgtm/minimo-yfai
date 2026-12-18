@@ -284,8 +284,15 @@
     font-weight:700;font-size:12px;color:#41506b;border-bottom:1px solid var(--line)}
   .ireq-h .muted{font-weight:500}
   .ireq-h .r{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-  .dlr-card{border:1px solid #d5deea;border-radius:10px;background:#fff;padding:10px 12px;margin-bottom:10px}
-  .dlr-card.ok{background:#f1f3f6;opacity:.6}
+  .dlr-card{border:1px solid #b9c7da;border-radius:10px;background:#fff;padding:12px 14px;margin-bottom:12px;font-size:14px;color:#16233a;line-height:1.4}
+  .dlr-card .muted{color:#3d4f68}
+  .dlr-card b{color:#0f1c33}
+  .dlr-card.ok{background:#eef2f7;border-color:#9fb0c6}
+  .dlr-win{font-size:14px;color:#16233a}
+  .dlr-win .ireq-h{font-size:15px;font-weight:800;color:#0f1c33}
+  .dlr-win label{color:#2c3e55 !important;font-size:12.5px !important;font-weight:600}
+  .dlr-win input[type=text]{font-size:14px !important;color:#0f1c33}
+  .dlr-win table td{font-size:13.5px;color:#0f1c33}
   .ireq-drop{margin:12px;border:2px dashed #9db4d4;border-radius:10px;background:#f7faff;padding:22px 14px;
     text-align:center;font-size:13px;color:#41506b;line-height:1.7}
   .ireq-drop.drag{background:#eaf2ff;border-color:var(--navy-2);box-shadow:inset 0 0 0 2px rgba(37,90,158,.25)}
@@ -1786,15 +1793,15 @@ function dlrCard(c,manual){
   const r=rows.find(x=>x._id===c.id); if(!r) return '';
   const done=!!(dlr.done[r._id]||r.status==='doručeno');
   const id=esc(r._id), ord=Number(r.mnozstvi||0), unit=esc(r.jednotka||'ks');
-  const rowTxt=c.item?`<span class="muted" style="font-size:11px">řádek DL: ${esc(String(c.item.kod||c.item.popis).replace(/\s*viz\s+https?:\S+/i,'').slice(0,60))}</span>`:'';
+  const rowTxt=c.item?`<span class="muted" style="font-size:12.5px">řádek DL: ${esc(String(c.item.kod||c.item.popis).replace(/\s*viz\s+https?:\S+/i,'').slice(0,60))}</span>`:'';
   const cmp=c.amb?'<span style="color:#b7791f;font-weight:700">❓ řádek na DL nelze jednoznačně určit — zkontrolujte ručně</span>':c.qty===''?'':(Number(c.qty)===ord?`<span style="color:#1e8449;font-weight:700">✔ sedí s DL (${esc(c.qty)} ${unit})</span>`:`<span style="color:#c0392b;font-weight:700">⚠ v DL je ${esc(c.qty)} ${esc(c.unit||'ks')}</span>`);
   const dflt=c.qty!==''?c.qty:(ord||'');
   return `<div class="dlr-card ${done?'ok':''}">
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(r.poradove||'—')}</b>${badge(r.status,STATUSES)}
-      ${manual?'<span class="muted" style="font-size:11px">přidáno ručně</span>':`<span style="font-size:11px;color:#1b4b8f">${c.strong?'🎯':'🔎'} ${esc(c.why.join(' · '))}</span>`}
-      ${dlr.done[r._id]?'<span style="margin-left:auto;color:#1e8449;font-weight:700">✔ právě označeno</span>':''}</div>
-    <div style="margin-top:4px;font-weight:600">${esc(String(r.popis||r.duvod||'').slice(0,160))}</div>
-    ${r.popis&&r.duvod?`<div class="muted" style="font-size:11.5px">📌 ${esc(String(r.duvod).slice(0,140))}</div>`:''}
+      ${manual?'<span class="muted" style="font-size:11px">přidáno ručně</span>':`<span style="font-size:12.5px;font-weight:600;color:#1b4b8f">${c.strong?'🎯':'🔎'} ${esc(c.why.join(' · '))}</span>`}
+      ${dlr.done[r._id]?'<span style="margin-left:auto;color:#1e8449;font-weight:700">✔ právě označeno</span>':(r.status==='doručeno'?'<span style="margin-left:auto;color:#51627a;font-weight:700">✔ už je doručeno</span>':'')}</div>
+    <div style="margin-top:4px;font-weight:700;font-size:15px">${esc(String(r.popis||r.duvod||'').slice(0,160))}</div>
+    ${r.popis&&r.duvod?`<div class="muted" style="font-size:12.5px">📌 ${esc(String(r.duvod).slice(0,140))}</div>`:''}
     <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:#51627a">
       <span>Dodavatel: <b>${esc(r.dodavatel||'—')}</b></span><span>PL: <b>${esc(anaPl(r)||'—')}</b></span><span>Objednáno: <b>${esc(ord||'—')} ${unit}</b></span>${cmp?`<span>${cmp}</span>`:''}${rowTxt?`<span>${rowTxt}</span>`:''}</div>
     ${done?'':`<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap">
@@ -1828,7 +1835,7 @@ function dlrView(){
     <div style="margin-top:12px;padding-top:10px;border-top:1px solid #e3e8ef"><label style="font-size:12px;color:#51627a">Přidat požadavek ručně (č. požadavku, popis, PL, dodavatel)
       <input type="text" id="dlr-q" value="${esc(dlr.q||'')}" placeholder="hledat a stisknout Enter" style="width:100%"></label>
       ${found.map(r=>`<div style="display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #eef1f5;font-size:12.5px"><b>${esc(r.poradove)}</b><span style="flex:1">${esc(String(r.popis||'').slice(0,70))}</span>${badge(r.status,STATUSES)}<button class="btn-ghost" data-a="dlr-add" data-v="${esc(r._id)}">+ Přidat</button></div>`).join('')}</div>`;
-  return `<div class="overlay" style="padding-top:84px"><div class="modal" style="width:min(1500px,92vw);height:calc(100vh - 116px)">
+  return `<div class="overlay" style="padding-top:36px"><div class="modal dlr-win" style="width:min(1760px,97vw);height:calc(100vh - 56px)">
     <h3>📦 Příjem dodacích listů <span style="font-weight:400;opacity:.8;font-size:12px">sken dodacího listu → AI přečte → najdou se požadavky → označíte doručeno</span><button class="x" data-a="dlr-close">✕</button></h3>
     <div class="modalbody"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:18px;align-items:start">
       <div><div class="ireq-h">1️⃣ Dodací list — přečtené údaje</div>${left}${data}</div>
