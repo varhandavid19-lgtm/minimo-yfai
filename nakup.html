@@ -1718,18 +1718,28 @@ function dlrMatch(d){
     const rt=dlrToks([r.popis,r.sklad,r.dssiItem,r.vyrobce,r.duvod].join(' '));
     const rtext=dlrNorm([r.popis,r.sklad,r.dssiItem,r.vyrobce].join(' '));
     if(supT.length){ const st=dlrToks(r.dodavatel); if(supT.some(t=>st.some(u=>u.includes(t)||t.includes(u)))){ score+=25; why.push('dodavatel'); } }
-    let best=null, bestN=0;
+    const NOISE=new Set(['viz','https','http','www','com','cz','de','my','hansa','flex','hydraulicka','hadice','hose']);
+    const rset=new Set(rt);
+    const wt=t=>/\d/.test(t)?3:1;
+    const scored=[];
     for(const it of d.items||[]){
-      let n=0; const kod=dlrNorm(it.kod).replace(/[^a-z0-9]/g,'');
-      if(kod.length>=4 && rtext.replace(/[^a-z0-9]/g,'').includes(kod)) n+=5;
-      const it_t=dlrToks(it.popis); n+=it_t.filter(t=>rt.includes(t)).length;
-      if(n>bestN){ bestN=n; best=it; }
+      const its=dlrToks((it.kod||'')+' '+(it.popis||'')).filter(t=>!NOISE.has(t));
+      let sw=0, mw=0; its.forEach(t=>{ if(rset.has(t)) sw+=wt(t); else if(/\d/.test(t)) mw+=wt(t); });
+      scored.push({it,sw,mw,n:sw-0.5*mw});
     }
-    if(bestN>0){ score+=Math.min(45,bestN*12); why.push(bestN>=5?'kód položky':`${bestN} shodných slov`); }
+    scored.sort((a,b)=>b.n-a.n);
+    const top=scored[0], second=scored[1];
+    let best=null, bestN=0, amb=false;
+    if(top&&top.sw>0){
+      bestN=top.sw;
+      if(scored.length===1) best=top.it;
+      else if(top.sw>=3 && top.mw<=3 && (!second||top.n>second.n)) best=top.it;   // mw<=3: smí chybět jen koncový kód dodavatele
+      else amb=true;
+    }
+    if(bestN>0){ score+=Math.min(45,bestN*6); why.push(best&&bestN>=3?'shoda položky':'shoda slov'); }
     if(!best && strong && (d.items||[]).length===1) best=d.items[0];
-    if(strong && !best && (d.items||[]).length) best=null;
     if(score<30) continue;
-    out.push({id:r._id,score,why,strong,qty:best&&best.mnozstvi!==''?best.mnozstvi:'',unit:best&&best.jednotka||''});
+    out.push({id:r._id,score,why,strong,amb,item:best,qty:best&&best.mnozstvi!==''?best.mnozstvi:'',unit:best&&best.jednotka||''});
   }
   out.sort((a,b)=>b.score-a.score);
   const hasStrong=out.some(x=>x.strong);
@@ -1776,7 +1786,8 @@ function dlrCard(c,manual){
   const r=rows.find(x=>x._id===c.id); if(!r) return '';
   const done=!!(dlr.done[r._id]||r.status==='doručeno');
   const id=esc(r._id), ord=Number(r.mnozstvi||0), unit=esc(r.jednotka||'ks');
-  const cmp=c.qty===''?'':(Number(c.qty)===ord?`<span style="color:#1e8449;font-weight:700">✔ sedí s DL (${esc(c.qty)} ${unit})</span>`:`<span style="color:#c0392b;font-weight:700">⚠ v DL je ${esc(c.qty)} ${esc(c.unit||'ks')}</span>`);
+  const rowTxt=c.item?`<span class="muted" style="font-size:11px">řádek DL: ${esc(String(c.item.kod||c.item.popis).replace(/\s*viz\s+https?:\S+/i,'').slice(0,60))}</span>`:'';
+  const cmp=c.amb?'<span style="color:#b7791f;font-weight:700">❓ řádek na DL nelze jednoznačně určit — zkontrolujte ručně</span>':c.qty===''?'':(Number(c.qty)===ord?`<span style="color:#1e8449;font-weight:700">✔ sedí s DL (${esc(c.qty)} ${unit})</span>`:`<span style="color:#c0392b;font-weight:700">⚠ v DL je ${esc(c.qty)} ${esc(c.unit||'ks')}</span>`);
   const dflt=c.qty!==''?c.qty:(ord||'');
   return `<div class="dlr-card ${done?'ok':''}">
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(r.poradove||'—')}</b>${badge(r.status,STATUSES)}
@@ -1785,7 +1796,7 @@ function dlrCard(c,manual){
     <div style="margin-top:4px;font-weight:600">${esc(String(r.popis||r.duvod||'').slice(0,160))}</div>
     ${r.popis&&r.duvod?`<div class="muted" style="font-size:11.5px">📌 ${esc(String(r.duvod).slice(0,140))}</div>`:''}
     <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:#51627a">
-      <span>Dodavatel: <b>${esc(r.dodavatel||'—')}</b></span><span>PL: <b>${esc(anaPl(r)||'—')}</b></span><span>Objednáno: <b>${esc(ord||'—')} ${unit}</b></span>${cmp?`<span>${cmp}</span>`:''}</div>
+      <span>Dodavatel: <b>${esc(r.dodavatel||'—')}</b></span><span>PL: <b>${esc(anaPl(r)||'—')}</b></span><span>Objednáno: <b>${esc(ord||'—')} ${unit}</b></span>${cmp?`<span>${cmp}</span>`:''}${rowTxt?`<span>${rowTxt}</span>`:''}</div>
     ${done?'':`<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap">
       <label style="font-size:12px">Přijato <input type="number" min="0" step="any" id="dlq-${id}" value="${esc(dflt)}" style="width:80px"> ${unit}</label>
       <button class="btn-primary" data-a="dlr-done" data-v="${id}" ${dlr.busy?'disabled':''}>✔ Označit jako doručeno</button></div>`}
