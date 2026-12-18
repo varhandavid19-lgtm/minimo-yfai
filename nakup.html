@@ -1797,7 +1797,7 @@ function dlrCard(c,manual){
   const cmp=c.amb?'<span style="color:#b7791f;font-weight:700">❓ řádek na DL nelze jednoznačně určit — zkontrolujte ručně</span>':c.qty===''?'':(Number(c.qty)===ord?`<span style="color:#1e8449;font-weight:700">✔ sedí s DL (${esc(c.qty)} ${unit})</span>`:`<span style="color:#c0392b;font-weight:700">⚠ v DL je ${esc(c.qty)} ${esc(c.unit||'ks')}</span>`);
   const dflt=c.qty!==''?c.qty:(ord||'');
   return `<div class="dlr-card ${done?'ok':''}">
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(r.poradove||'—')}</b>${badge(r.status,STATUSES)}
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${(c.item&&dlr.data&&dlr.data.items.indexOf(c.item)>=0)?dlrNum(dlr.data.items.indexOf(c.item)+1,true):''}<b>${esc(r.poradove||'—')}</b>${badge(r.status,STATUSES)}
       ${manual?'<span class="muted" style="font-size:11px">přidáno ručně</span>':`<span style="font-size:12.5px;font-weight:600;color:#1b4b8f">${c.strong?'🎯':'🔎'} ${esc(c.why.join(' · '))}</span>`}
       ${dlr.done[r._id]?'<span style="margin-left:auto;color:#1e8449;font-weight:700">✔ právě označeno</span>':(r.status==='doručeno'?'<span style="margin-left:auto;color:#51627a;font-weight:700">✔ už je doručeno</span>':'')}</div>
     <div style="margin-top:4px;font-weight:700;font-size:15px">${esc(String(r.popis||r.duvod||'').slice(0,160))}</div>
@@ -1809,7 +1809,9 @@ function dlrCard(c,manual){
       <button class="btn-primary" data-a="dlr-done" data-v="${id}" ${dlr.busy?'disabled':''}>✔ Označit jako doručeno</button></div>`}
   </div>`;
 }
+const dlrNum=(n,ok)=>`<span title="${ok?'k tomuto řádku DL byl nalezen požadavek':'k tomuto řádku DL nebyl nalezen žádný požadavek'}" style="display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:13px;background:${ok?'#1e8449':'#c0392b'};color:#fff;font-weight:800;font-size:13px">${n}</span>`;
 function dlrView(){
+  const usedIt=new Set((dlr.cands||[]).filter(c=>c.item).map(c=>c.item));
   const d=dlr.data, fi=dlr.fileInfo;
   const left = dlr.busy&&!d ? `<div class="notice">🧠 AI čte dodací list… chvilku strpení.</div>`
    : !fi ? `<div class="ireq-drop" id="dlr-drop"><b>📄 Přetáhněte sem oskenovaný dodací list</b>PDF nebo foto/sken přečte <b>🧠 AI</b>. Max 5 MB.
@@ -1820,8 +1822,8 @@ function dlrView(){
     ${fld('Dodavatel','dodavatel',d.dodavatel)}${fld('Číslo dodacího listu','cisloDL',d.cisloDL)}${fld('Datum dodacího listu','datum',d.datum)}
     ${fld('Číslo PL (více oddělte čárkou)','pl',(d.pl||[]).join(', '))}${fld('Č. požadavku (ručně dopsané na DL)','nums',(d.nums||[]).join(', '))}
     <div style="margin:12px 0 4px;font-weight:700;font-size:13px">Položky na dodacím listu (${d.items.length})</div>
-    ${d.items.length?`<div class="tblwrap"><table><thead><tr><th class="no-sort">Kód</th><th class="no-sort">Popis</th><th class="no-sort">Počet</th></tr></thead><tbody>
-      ${d.items.map(it=>`<tr><td style="white-space:nowrap;user-select:text">${esc(it.kod||'—')}</td><td style="white-space:normal;user-select:text">${esc(it.popis||'—')}</td><td style="white-space:nowrap"><b>${esc(it.mnozstvi)}</b> ${esc(it.jednotka)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted" style="margin:4px 0">Žádné položky nebyly přečteny.</p>'}
+    ${d.items.length?`<div class="tblwrap"><table><thead><tr><th class="no-sort" style="width:44px">&nbsp;č.</th><th class="no-sort">Kód</th><th class="no-sort">Popis</th><th class="no-sort">Počet</th></tr></thead><tbody>
+      ${d.items.map((it,ix)=>`<tr><td>${dlrNum(ix+1,usedIt.has(it))}</td><td style="white-space:nowrap;user-select:text">${esc(it.kod||'—')}</td><td style="white-space:normal;user-select:text">${esc(it.popis||'—')}</td><td style="white-space:nowrap"><b>${esc(it.mnozstvi)}</b> ${esc(it.jednotka)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted" style="margin:4px 0">Žádné položky nebyly přečteny.</p>'}
     <button class="btn-ghost" style="margin-top:10px" data-a="dlr-recalc">↻ Vyhledat požadavky</button>` : '';
   const auto=(dlr.cands||[]).map(c=>dlrCard(c,false)).join('');
   const extraIds=(dlr.extra||[]).filter(id=>!(dlr.cands||[]).some(c=>c.id===id));
