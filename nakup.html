@@ -284,6 +284,8 @@
     font-weight:700;font-size:12px;color:#41506b;border-bottom:1px solid var(--line)}
   .ireq-h .muted{font-weight:500}
   .ireq-h .r{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .dlr-card{border:1px solid #d5deea;border-radius:10px;background:#fff;padding:10px 12px;margin-bottom:10px}
+  .dlr-card.ok{background:#f1f3f6;opacity:.6}
   .ireq-drop{margin:12px;border:2px dashed #9db4d4;border-radius:10px;background:#f7faff;padding:22px 14px;
     text-align:center;font-size:13px;color:#41506b;line-height:1.7}
   .ireq-drop.drag{background:#eaf2ff;border-color:var(--navy-2);box-shadow:inset 0 0 0 2px rgba(37,90,158,.25)}
@@ -564,7 +566,7 @@ async function aiReady(){
       }) })
     }});
     const backend = getAI(fbApp, { backend: new VertexAIBackend() });
-    return { getGenerativeModel: mod.getGenerativeModel, backend, schema };
+    return { getGenerativeModel: mod.getGenerativeModel, backend, schema, Schema };
   })();
   return _aiReadyP;
 }
@@ -1201,7 +1203,8 @@ function shell(){
   ${editing?modalView():''}
   ${importState?importView():''}
   ${impReq?ireqView():''}
-  ${pp?ppView():''}`;
+  ${pp?ppView():''}
+  ${dlr?dlrView():''}`;
 }
 
 /* ---------- seznam ---------- */
@@ -1330,7 +1333,7 @@ function listView(){
     ${card('Hodnota požadavků',num(sumEur,0)+' €',T('za období, bez zamítnutých · kurz ')+num(cfg.rates.CZK,2)+' CZK/EUR','#6b46c1')}
   </div>
   ${roleNotice()}
-  ${tab==='bo'?`<div class="newbar">${isNakupRO()?'':'<button class="btn-new" data-a="new-bo">+ Založit novou BO</button>'}<span class="muted">💼 Budgetové objednávky mají vlastní číslování <b>BO-rok-9000</b> a nejsou v seznamu běžných požadavků.</span></div>`:isNakupRO()?'<div class="notice">👁️ Tento modul máte <b>jen pro čtení</b> – požadavky vidíte, ale nemůžete je zakládat ani upravovat.</div><div class="newbar"><button class="btn-manage" data-a="tab" data-v="dodavatele">🔎 Dodavatelé</button></div>':`<div class="newbar"><button class="btn-new" data-a="new">+ Nový požadavek</button><button class="btn-imp" data-a="ireq-open" title="Nahraj nabídku a založ z ní víc požadavků najednou">+ Import požadavků</button>${P().edit?`<button class="btn-manage ${manage.on?'on':''}" data-a="toggle-manage" title="Hromadné doplňování údajů a změna stavu">⚙ Správa požadavků</button>${boBtn()}<button class="btn-manage" data-a="pp-manage" title="Správa PP">📋 Správa PP</button><label class="btn-manage" id="import-drop" style="cursor:pointer" title="Import podlimitních položek z Maxima — klikni a vyber Excel, nebo sem přetáhni soubor">📥 Import z Maxima<input type="file" data-a="import-file" accept=".xlsx,.xls" hidden></label>`:''}<button class="btn-manage ${colPanel?'on':''}" data-a="toggle-cols" title="Vyber, které sloupce zobrazit, a jejich šířku">🧩 Sloupce</button><button class="btn-manage" data-a="tab" data-v="dodavatele" title="Kde poptat díl nebo materiál — hledání ve Supplier listu z QAD">🔎 Dodavatelé</button></div>`}
+  ${tab==='bo'?`<div class="newbar">${isNakupRO()?'':'<button class="btn-new" data-a="new-bo">+ Založit novou BO</button>'}<span class="muted">💼 Budgetové objednávky mají vlastní číslování <b>BO-rok-9000</b> a nejsou v seznamu běžných požadavků.</span></div>`:isNakupRO()?'<div class="notice">👁️ Tento modul máte <b>jen pro čtení</b> – požadavky vidíte, ale nemůžete je zakládat ani upravovat.</div><div class="newbar"><button class="btn-manage" data-a="tab" data-v="dodavatele">🔎 Dodavatelé</button></div>':`<div class="newbar"><button class="btn-new" data-a="new">+ Nový požadavek</button><button class="btn-imp" data-a="ireq-open" title="Nahraj nabídku a založ z ní víc požadavků najednou">+ Import požadavků</button>${P().edit?`<button class="btn-manage ${manage.on?'on':''}" data-a="toggle-manage" title="Hromadné doplňování údajů a změna stavu">⚙ Správa požadavků</button>${boBtn()}<button class="btn-manage" data-a="pp-manage" title="Správa PP">📋 Správa PP</button><label class="btn-manage" id="import-drop" style="cursor:pointer" title="Import podlimitních položek z Maxima — klikni a vyber Excel, nebo sem přetáhni soubor">📥 Import z Maxima<input type="file" data-a="import-file" accept=".xlsx,.xls" hidden></label><button class="btn-manage" data-a="dlr-open" title="Příjem dodacích listů — nahraj sken, AI ho přečte a najde požadavky">📦 Příjem dodacích listů</button>`:''}<button class="btn-manage ${colPanel?'on':''}" data-a="toggle-cols" title="Vyber, které sloupce zobrazit, a jejich šířku">🧩 Sloupce</button><button class="btn-manage" data-a="tab" data-v="dodavatele" title="Kde poptat díl nebo materiál — hledání ve Supplier listu z QAD">🔎 Dodavatelé</button></div>`}
   ${colPanel?colsPanel():''}
   ${(manage.on&&P().edit)?mgrPanel():''}
   <div class="panel">
@@ -1653,6 +1656,189 @@ async function recurSweep(){
       if(e&&e.code==='permission-denied') recurNoPerm=true;
     }
   }
+}
+/* ---------- Příjem dodacích listů (skladník a výš): sken DL → AI přečte → najdou se požadavky → označí se „doručeno“ ---------- */
+let dlr=null;   // {file,fileInfo,busy,msg,data,extra:[id],done:{},up,q}
+const DLR_PROMPT=
+`Jsi asistent skladu. V přiloženém souboru je DODACÍ LIST (sken nebo foto), obvykle německý, anglický nebo český.
+Vrať tyto údaje (co v dokumentu není, nech prázdné — NIC si nevymýšlej):
+- dodavatel: název firmy, která zboží dodává (odesílatel), ne příjemce (Yanfeng)
+- cisloDL: číslo dodacího listu (Lieferschein-Nr. / Delivery note / Dodací list č.)
+- datum: datum dodacího listu ve tvaru RRRR-MM-DD
+- cislaPL: čísla objednávek zákazníka ve tvaru PL + 6 číslic (např. PL111720); hledej u „Ihre Bestellung / Your order / Vaše objednávka / Purchase Order“, i ručně dopsaná
+- cislaPozadavku: čísla interních požadavků ve tvaru NP-rok-číslo nebo SP-rok-číslo (např. NP-2026-1032), často ručně dopsaná
+- polozky: každá dodaná položka: popis (název zboží), kod (číslo/kód dílu dodavatele, když je), mnozstvi (DODANÉ množství jako číslo), jednotka
+Přeskoč ceny, adresy, bankovní údaje, hlavičky a patičky. Čísla vracej jako čísla.
+Vrať výsledek přesně podle zadaného JSON schématu.`;
+async function dlrAiExtract(file){
+  const { getGenerativeModel, backend, Schema:S } = await aiReady();
+  const schema=S.object({ properties:{
+    dodavatel:S.string(), cisloDL:S.string(), datum:S.string(),
+    cislaPL:S.array({items:S.string()}), cislaPozadavku:S.array({items:S.string()}),
+    polozky:S.array({ items:S.object({ properties:{ popis:S.string(), kod:S.string(), mnozstvi:S.number(), jednotka:S.string() }, optionalProperties:['kod','mnozstvi','jednotka'] }) })
+  }, optionalProperties:['dodavatel','cisloDL','datum','cislaPL','cislaPozadavku','polozky'] });
+  const data=await fileToBase64(file);
+  const parts=[ { inlineData:{ mimeType: ireqMime(file), data } }, { text: DLR_PROMPT } ];
+  let lastErr=null;
+  for(const name of AI_MODELS){
+    try{
+      const model=getGenerativeModel(backend,{ model:name, generationConfig:{ responseMimeType:'application/json', responseSchema: schema } });
+      const res=await model.generateContent(parts);
+      let txt=''; try{ txt=res.response.text(); }catch(_){ txt=''; }
+      let p=null; try{ p=JSON.parse(txt); }catch(_){ const m=txt&&txt.match(/\{[\s\S]*\}/); if(m){ try{ p=JSON.parse(m[0]); }catch(e){} } }
+      p=p||{};
+      const pl=[]; (Array.isArray(p.cislaPL)?p.cislaPL:[]).forEach(s=>{ const m=String(s||'').match(/PL\s?-?(\d{6})(?!\d)/i); if(m&&!pl.includes('PL'+m[1])) pl.push('PL'+m[1]); });
+      const nums=(Array.isArray(p.cislaPozadavku)?p.cislaPozadavku:[]).map(s=>String(s||'').trim()).filter(Boolean);
+      const items=(Array.isArray(p.polozky)?p.polozky:[]).filter(x=>x&&(String(x.popis||'').trim()||String(x.kod||'').trim())).map(x=>{ const q=Number(x.mnozstvi); return { popis:String(x.popis||'').trim(), kod:String(x.kod||'').trim(), mnozstvi:(isFinite(q)&&q>0)?q:'', jednotka:String(x.jednotka||'').trim() }; });
+      return { dodavatel:String(p.dodavatel||'').trim(), cisloDL:String(p.cisloDL||'').trim(), datum:String(p.datum||'').trim(), pl, nums, items };
+    }catch(e){
+      lastErr=e; const msg=String(e&&e.message||'');
+      if(/not found|not available|no longer available|unsupported|not supported|404/i.test(msg)) continue;
+      throw e;
+    }
+  }
+  throw lastErr||new Error('žádný dostupný model');
+}
+const dlrNorm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+const dlrToks=s=>[...new Set(dlrNorm(s).split(/[^a-z0-9]+/).filter(t=>t.length>=3))];
+/* Najde požadavky k dodacímu listu a ke každému spočte shodu (PL, číslo požadavku, dodavatel, slova v popisu). */
+function dlrMatch(d){
+  const out=[];
+  const plSet=new Set((d.pl||[]).map(s=>s.toUpperCase()));
+  const numSet=new Set((d.nums||[]).map(normOffer));
+  const supT=dlrToks(d.dodavatel).filter(t=>t.length>=4);
+  for(const r of rows){
+    if(r.bo||r.status==='zamítnuto'||r.status==='uzavřeno') continue;
+    let score=0; const why=[]; let strong=false;
+    const rpl=String(anaPl(r)||'').toUpperCase();
+    const byNum=numSet.size&&numSet.has(normOffer(r.poradove));
+    if(byNum){ score+=100; strong=true; why.push('číslo požadavku v DL'); }
+    if(rpl&&plSet.has(rpl)){ score+=100; strong=true; why.push('shoda PL '+rpl); }
+    else if(rpl&&plSet.size&&!byNum) continue;      // jiné PL → nejde o tuto objednávku
+    const rt=dlrToks([r.popis,r.sklad,r.dssiItem,r.vyrobce,r.duvod].join(' '));
+    const rtext=dlrNorm([r.popis,r.sklad,r.dssiItem,r.vyrobce].join(' '));
+    if(supT.length){ const st=dlrToks(r.dodavatel); if(supT.some(t=>st.some(u=>u.includes(t)||t.includes(u)))){ score+=25; why.push('dodavatel'); } }
+    let best=null, bestN=0;
+    for(const it of d.items||[]){
+      let n=0; const kod=dlrNorm(it.kod).replace(/[^a-z0-9]/g,'');
+      if(kod.length>=4 && rtext.replace(/[^a-z0-9]/g,'').includes(kod)) n+=5;
+      const it_t=dlrToks(it.popis); n+=it_t.filter(t=>rt.includes(t)).length;
+      if(n>bestN){ bestN=n; best=it; }
+    }
+    if(bestN>0){ score+=Math.min(45,bestN*12); why.push(bestN>=5?'kód položky':`${bestN} shodných slov`); }
+    if(!best && strong && (d.items||[]).length===1) best=d.items[0];
+    if(strong && !best && (d.items||[]).length) best=null;
+    if(score<30) continue;
+    out.push({id:r._id,score,why,strong,qty:best&&best.mnozstvi!==''?best.mnozstvi:'',unit:best&&best.jednotka||''});
+  }
+  out.sort((a,b)=>b.score-a.score);
+  const hasStrong=out.some(x=>x.strong);
+  return hasStrong?out.filter(x=>x.strong):out.slice(0,12);
+}
+function dlrRecalc(){ if(!dlr||!dlr.data) return; dlr.cands=dlrMatch(dlr.data); }
+async function dlrTakeFile(file){
+  if(!dlr||!file) return;
+  if(file.size>MAX_FILE){ toast(`„${file.name}" je větší než 5 MB.`,'err'); return; }
+  if(!/\.pdf$/i.test(file.name)&&!IREQ_IMG.test(file.name)){ toast('Dodací list musí být PDF nebo obrázek (sken, foto).','err'); return; }
+  dlr.file=file; dlr.fileInfo={name:file.name,size:file.size}; dlr.data=null; dlr.cands=[]; dlr.extra=[]; dlr.done={}; dlr.up=null; dlr.msg=''; dlr.busy=true; render();
+  try{
+    dlr.data=await dlrAiExtract(file);
+    dlrRecalc();
+    if(!dlr.data.items.length&&!dlr.data.pl.length&&!dlr.data.nums.length) dlr.msg='AI v dokumentu nenašla položky ani číslo PL. Zkuste kvalitnější sken, nebo údaje níže doplňte ručně a klikněte na „Vyhledat požadavky“.';
+  }catch(e){
+    console.warn('AI čtení DL selhalo',e);
+    dlr.data={dodavatel:'',cisloDL:'',datum:'',pl:[],nums:[],items:[]};
+    dlr.msg='AI se nepodařilo dodací list přečíst: '+(e&&e.message||'chyba')+'. Údaje můžete vyplnit ručně a kliknout na „Vyhledat požadavky“.';
+  }
+  dlr.busy=false; render();
+}
+async function dlrDone(id,qty){
+  if(!me||!P().edit||isNakupRO()||!dlr||dlr.busy) return;
+  const r=rows.find(x=>x._id===id); if(!r||['doručeno','zamítnuto','uzavřeno'].includes(r.status)) return;
+  const q=Number(String(qty).replace(',','.'));
+  if(!(q>0)){ toast('Zadejte přijaté množství.','err'); return; }
+  const ord=Number(r.mnozstvi||0);
+  if(ord&&q<ord&&!await askYes(`Přijato ${q} z objednaných ${ord} ${r.jednotka||'ks'}. Označit požadavek přesto jako doručený?`,{title:'Částečná dodávka',ok:'Označit doručeno'})) return;
+  dlr.busy=true; renderKeepScroll();
+  try{
+    if(!dlr.up&&dlr.file) dlr.up=await uploadShared(dlr.file,'dodaci','dl');
+    const d=dlr.data||{};
+    const files=(r.files||[]).slice(); if(dlr.up&&!files.some(f=>f.path===dlr.up.path)) files.push(dlr.up);
+    const patch={status:'doručeno', receivedQty:q, receivedDate:today(), dlNo:d.cisloDL||r.dlNo||'', files,
+      hist:(r.hist||[]).concat(`${today()} · ${me.name} · stav ${r.status} → doručeno (příjem dodacího listu${d.cisloDL?' '+d.cisloDL:''}, přijato ${q} ${r.jednotka||'ks'})`)};
+    await updateDoc(doc(db,'requests',id),patch); Object.assign(r,patch);
+    dlr.done[id]=true; toast(`${r.poradove}: označeno jako doručeno.`,'ok');
+  }catch(e){ toast('Uložení selhalo: '+e.message,'err'); }
+  dlr.busy=false; renderKeepScroll();
+}
+function dlrCard(c,manual){
+  const r=rows.find(x=>x._id===c.id); if(!r) return '';
+  const done=!!(dlr.done[r._id]||r.status==='doručeno');
+  const id=esc(r._id), ord=Number(r.mnozstvi||0), unit=esc(r.jednotka||'ks');
+  const cmp=c.qty===''?'':(Number(c.qty)===ord?`<span style="color:#1e8449;font-weight:700">✔ sedí s DL (${esc(c.qty)} ${unit})</span>`:`<span style="color:#c0392b;font-weight:700">⚠ v DL je ${esc(c.qty)} ${esc(c.unit||'ks')}</span>`);
+  const dflt=c.qty!==''?c.qty:(ord||'');
+  return `<div class="dlr-card ${done?'ok':''}">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(r.poradove||'—')}</b>${badge(r.status,STATUSES)}
+      ${manual?'<span class="muted" style="font-size:11px">přidáno ručně</span>':`<span style="font-size:11px;color:#1b4b8f">${c.strong?'🎯':'🔎'} ${esc(c.why.join(' · '))}</span>`}
+      ${dlr.done[r._id]?'<span style="margin-left:auto;color:#1e8449;font-weight:700">✔ právě označeno</span>':''}</div>
+    <div style="margin-top:4px;font-weight:600">${esc(String(r.popis||r.duvod||'').slice(0,160))}</div>
+    ${r.popis&&r.duvod?`<div class="muted" style="font-size:11.5px">📌 ${esc(String(r.duvod).slice(0,140))}</div>`:''}
+    <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:#51627a">
+      <span>Dodavatel: <b>${esc(r.dodavatel||'—')}</b></span><span>PL: <b>${esc(anaPl(r)||'—')}</b></span><span>Objednáno: <b>${esc(ord||'—')} ${unit}</b></span>${cmp?`<span>${cmp}</span>`:''}</div>
+    ${done?'':`<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap">
+      <label style="font-size:12px">Přijato <input type="number" min="0" step="any" id="dlq-${id}" value="${esc(dflt)}" style="width:80px"> ${unit}</label>
+      <button class="btn-primary" data-a="dlr-done" data-v="${id}" ${dlr.busy?'disabled':''}>✔ Označit jako doručeno</button></div>`}
+  </div>`;
+}
+function dlrView(){
+  const d=dlr.data, fi=dlr.fileInfo;
+  const left = dlr.busy&&!d ? `<div class="notice">🧠 AI čte dodací list… chvilku strpení.</div>`
+   : !fi ? `<div class="ireq-drop" id="dlr-drop"><b>📄 Přetáhněte sem oskenovaný dodací list</b>PDF nebo foto/sken přečte <b>🧠 AI</b>. Max 5 MB.
+        <label class="ireq-pick">Vybrat soubor z disku<input type="file" data-a="dlr-file" accept=".pdf,image/*" hidden></label></div>`
+   : `<div class="ireq-file"><span>📎</span><span class="nm">${esc(fi.name)}</span><span>${esc(fmtSize(fi.size))}</span><button class="x" data-a="dlr-clear" ${dlr.busy?'disabled':''}>Jiný dodací list</button></div>`;
+  const fld=(l,k,v,w)=>`<label style="display:block;font-size:11px;color:#51627a;margin-top:8px">${l}<input type="text" data-dlf="${k}" value="${esc(v)}" style="width:100%;font-size:13px"></label>`;
+  const data = d ? `${dlr.msg?`<div class="notice" style="margin:8px 0">${esc(dlr.msg)}</div>`:''}
+    ${fld('Dodavatel','dodavatel',d.dodavatel)}${fld('Číslo dodacího listu','cisloDL',d.cisloDL)}${fld('Datum dodacího listu','datum',d.datum)}
+    ${fld('Číslo PL (více oddělte čárkou)','pl',(d.pl||[]).join(', '))}${fld('Č. požadavku (ručně dopsané na DL)','nums',(d.nums||[]).join(', '))}
+    <div style="margin:12px 0 4px;font-weight:700;font-size:13px">Položky na dodacím listu (${d.items.length})</div>
+    ${d.items.length?`<div class="tblwrap"><table><thead><tr><th class="no-sort">Kód</th><th class="no-sort">Popis</th><th class="no-sort">Počet</th></tr></thead><tbody>
+      ${d.items.map(it=>`<tr><td style="white-space:nowrap;user-select:text">${esc(it.kod||'—')}</td><td style="white-space:normal;user-select:text">${esc(it.popis||'—')}</td><td style="white-space:nowrap"><b>${esc(it.mnozstvi)}</b> ${esc(it.jednotka)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted" style="margin:4px 0">Žádné položky nebyly přečteny.</p>'}
+    <button class="btn-ghost" style="margin-top:10px" data-a="dlr-recalc">↻ Vyhledat požadavky</button>` : '';
+  const auto=(dlr.cands||[]).map(c=>dlrCard(c,false)).join('');
+  const extraIds=(dlr.extra||[]).filter(id=>!(dlr.cands||[]).some(c=>c.id===id));
+  const extra=extraIds.map(id=>dlrCard({id,why:[],strong:false,qty:'',unit:''},true)).join('');
+  const q=dlrNorm(dlr.q||'').trim();
+  const found=q?rows.filter(r=>!r.bo&&r.status!=='zamítnuto'&&dlrNorm([r.poradove,r.popis,r.orderNo,r.dodavatel].join(' ')).includes(q)).slice(0,8):[];
+  const right = !d ? `<p class="muted">Po přečtení dodacího listu se tady zobrazí požadavky, které k němu patří.</p>` : `
+    <div style="font-weight:700;font-size:13px;margin-bottom:6px">Nalezené požadavky (${(dlr.cands||[]).length})</div>
+    ${auto||'<p class="muted" style="margin:4px 0 8px">Žádný odpovídající požadavek jsem nenašel. Upravte údaje vlevo, nebo požadavek vyhledejte ručně níž.</p>'}
+    ${extra}
+    <div style="margin-top:12px;padding-top:10px;border-top:1px solid #e3e8ef"><label style="font-size:12px;color:#51627a">Přidat požadavek ručně (č. požadavku, popis, PL, dodavatel)
+      <input type="text" id="dlr-q" value="${esc(dlr.q||'')}" placeholder="hledat a stisknout Enter" style="width:100%"></label>
+      ${found.map(r=>`<div style="display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #eef1f5;font-size:12.5px"><b>${esc(r.poradove)}</b><span style="flex:1">${esc(String(r.popis||'').slice(0,70))}</span>${badge(r.status,STATUSES)}<button class="btn-ghost" data-a="dlr-add" data-v="${esc(r._id)}">+ Přidat</button></div>`).join('')}</div>`;
+  return `<div class="overlay" style="padding-top:84px"><div class="modal" style="width:min(1500px,92vw);height:calc(100vh - 116px)">
+    <h3>📦 Příjem dodacích listů <span style="font-weight:400;opacity:.8;font-size:12px">sken dodacího listu → AI přečte → najdou se požadavky → označíte doručeno</span><button class="x" data-a="dlr-close">✕</button></h3>
+    <div class="modalbody"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:18px;align-items:start">
+      <div><div class="ireq-h">1️⃣ Dodací list — přečtené údaje</div>${left}${data}</div>
+      <div><div class="ireq-h">2️⃣ Požadavky k příjmu</div>${right}</div>
+    </div></div></div></div>`;
+}
+function bindDlr(){
+  if(!dlr) return;
+  const z=document.getElementById('dlr-drop');
+  if(z){
+    z.addEventListener('dragover',e=>{ if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){ e.preventDefault(); z.classList.add('drag'); } });
+    z.addEventListener('dragleave',()=>z.classList.remove('drag'));
+    z.addEventListener('drop',e=>{ e.preventDefault(); z.classList.remove('drag'); const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0]; if(f) dlrTakeFile(f); });
+  }
+  document.querySelectorAll('[data-dlf]').forEach(el=>el.oninput=()=>{
+    const k=el.dataset.dlf, d=dlr.data; if(!d) return;
+    if(k==='pl') d.pl=el.value.split(/[,;\s]+/).map(s=>{ const m=s.match(/PL\s?(\d{6})/i); return m?'PL'+m[1]:''; }).filter(Boolean);
+    else if(k==='nums') d.nums=el.value.split(/[,;]+/).map(s=>s.trim()).filter(Boolean);
+    else d[k]=el.value;
+  });
+  const q=document.getElementById('dlr-q');
+  if(q) q.onkeydown=e=>{ if(e.key==='Enter'){ dlr.q=q.value; renderKeepScroll(); setTimeout(()=>{ const n=document.getElementById('dlr-q'); if(n){ n.focus(); n.setSelectionRange(n.value.length,n.value.length); } },0); } };
 }
 /* ---------- Správa PP (pravidelné platby) ---------- */
 let pp=null;   // okno „Správa PP“: {q, per, until}
@@ -4140,6 +4326,7 @@ function bind(){
   bindMgrDnD();
   bindImportDnD();
   bindIreq();
+  bindDlr();
 }
 /* Přetažení Excelu z Maxima přímo na tlačítko Import z Maxima. */
 function bindImportDnD(){
@@ -4190,7 +4377,7 @@ function syncTopScroll(){
 }
 
 const WRITE_ACTIONS=new Set(['new','bo-close','bo-bulk','bo-add','bo-ship','bo-ship-ok','bo-ship-del','bo-remove','new-bo','offer-read','save','del','dup','poptat','approve','reject','mgr-apply','mgr-receive','recv-save','sup-save','upload-file','del-file','import-file','import-confirm',
-  'ireq-open','ireq-file','ireq-create','pp-set','pp-stop','pp-new','dl-done',
+  'ireq-open','ireq-file','ireq-create','pp-set','pp-stop','pp-new','dl-done','dlr-open','dlr-file','dlr-done','dlr-add',
   'add-sec','del-sec','add-mach','del-mach','add-acc','del-acc','acc-name','add-cc','del-cc','cc-name','save-rates','req',
   'user-role','user-name','user-email','user-phone','user-team']);
 async function act(a,v,el,ev){
@@ -4242,6 +4429,13 @@ async function act(a,v,el,ev){
     case 'author-edit': authorEditOpen(v); return;
     case 'pp-manage': if(!P().edit)return; pp={q:'',per:'month',until:''}; break;
     case 'pp-close': pp=null; break;
+    case 'dlr-open': if(!P().edit)return; dlr={file:null,fileInfo:null,busy:false,msg:'',data:null,cands:[],extra:[],done:{},up:null,q:''}; break;
+    case 'dlr-close': if(dlr&&dlr.busy)return; dlr=null; break;
+    case 'dlr-file':{ const f=el.files&&el.files[0]; el.value=''; await dlrTakeFile(f); return; }
+    case 'dlr-clear': if(!dlr||dlr.busy)return; dlr={file:null,fileInfo:null,busy:false,msg:'',data:null,cands:[],extra:[],done:{},up:null,q:''}; break;
+    case 'dlr-recalc': if(!dlr||!dlr.data)return; dlrRecalc(); break;
+    case 'dlr-add': if(!dlr)return; if(!dlr.extra.includes(v)) dlr.extra.push(v); dlr.q=''; break;
+    case 'dlr-done':{ const i=document.getElementById('dlq-'+v); await dlrDone(v,i?i.value:''); return; }
     case 'pp-open': pp=null; return act('open',v);
     case 'pp-new': if(!P().edit)return; pp=null; editing=blankRequest(); editing.recur='month';
       modalTab='pozadavek'; pendingFiles=[]; recvEdit=false; supEdit=false; uploadBusy=false; errs={};footMsg='';break;
