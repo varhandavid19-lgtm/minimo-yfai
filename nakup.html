@@ -1768,6 +1768,7 @@ async function dlrDone(id,qty){
       hist:(r.hist||[]).concat(`${today()} · ${me.name} · stav ${r.status} → doručeno (příjem dodacího listu${d.cisloDL?' '+d.cisloDL:''}, přijato ${q} ${r.jednotka||'ks'})`)};
     await updateDoc(doc(db,'requests',id),patch); Object.assign(r,patch);
     dlr.done[id]=true; toast(`${r.poradove}: označeno jako doručeno.`,'ok');
+    dlr.busy=false; renderKeepScroll(); offerDeliveryMail(Object.assign(JSON.parse(JSON.stringify(r)),{mnozstvi:q})); return;
   }catch(e){ toast('Uložení selhalo: '+e.message,'err'); }
   dlr.busy=false; renderKeepScroll();
 }
